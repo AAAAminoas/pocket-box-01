@@ -513,6 +513,7 @@ body {
   height: 100vh;
   z-index: 5;
   cursor: grab;
+  touch-action: none;
 }
 
 #canvas-wrap.dragging {
@@ -1193,4 +1194,283 @@ body {
 .slot-pill.loaded {
   background: var(--red);
   color: var(--white);
+}
+
+/* =========================================================
+   MOBILE-ONLY RIGHT-EDGE CARTRIDGE DRAWER & RESPONSIVE MODE
+   (Strictly hidden on desktop > 768px so desktop stays 100% unchanged!)
+   ========================================================= */
+.mobile-drawer-tab,
+.mobile-drawer-backdrop,
+.mobile-drawer {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Hide desktop side poster decorations & desktop camera switcher/dock so console is the SOLE centerpiece */
+  .poster-col-guides,
+  .poster-spec-block,
+  .poster-left-badge-row,
+  .poster-right-pixel-art,
+  .poster-creeper-wrap,
+  .poster-reticle,
+  .poster-hatch-bar,
+  .poster-klein-band,
+  .poster-red-bar,
+  .poster-ghost-num,
+  .poster-vertical-rail,
+  .cam-switcher,
+  .hud-dock,
+  .vinyl-switcher,
+  .cart-card {
+    display: none !important;
+  }
+
+  .poster-hero-type {
+    top: 86px;
+    left: 16px;
+    opacity: 0.55;
+  }
+
+  .hud-header {
+    top: 36px;
+    left: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .stamp-red {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+
+  .stamp-title {
+    display: none;
+  }
+
+  .hud-status {
+    padding: 5px 9px;
+    font-size: 11px;
+    max-width: 52vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sound-toggle {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .eject-bar {
+    top: auto;
+    bottom: 18px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* Right-Edge Pull Tab */
+  .mobile-drawer-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    background: var(--klein);
+    color: var(--white);
+    border: 2.5px solid var(--black);
+    border-right: none;
+    box-shadow: -4px 4px 0 var(--black);
+    padding: 12px 7px;
+    font-family: var(--font-pixel);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    writing-mode: vertical-rl;
+    cursor: pointer;
+  }
+
+  .mobile-drawer-tab .tab-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--red);
+    border: 1.5px solid var(--white);
+    border-radius: 50%;
+  }
+
+  .mobile-drawer-tab .tab-count {
+    background: var(--white);
+    color: var(--black);
+    padding: 3px 2px;
+    font-size: 11px;
+    border: 1.5px solid var(--black);
+  }
+
+  /* Subtle Backdrop behind open drawer */
+  .mobile-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 21, 24, 0.36);
+    z-index: 45;
+    transition: opacity 0.22s ease;
+  }
+
+  .mobile-drawer-backdrop.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Slide-Over Right Cartridge Drawer */
+  .mobile-drawer {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 28px;
+    right: 0;
+    bottom: 0;
+    width: min(82vw, 310px);
+    background: var(--beige);
+    border-left: 3px solid var(--black);
+    box-shadow: -8px 0 0 rgba(20, 21, 24, 0.22);
+    z-index: 50;
+    transform: translateX(104%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mobile-drawer.open {
+    transform: translateX(0);
+  }
+
+  .mobile-drawer-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--black);
+    color: var(--white);
+    border-bottom: 2.5px solid var(--black);
+  }
+
+  .drawer-badge {
+    background: var(--klein);
+    color: var(--white);
+    padding: 3px 7px;
+    font-size: 12px;
+    border: 1.5px solid var(--white);
+  }
+
+  .drawer-sub {
+    flex: 1;
+    font-size: 11px;
+    color: var(--beige);
+    letter-spacing: 0.06em;
+  }
+
+  .mobile-drawer-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .m-cart-item {
+    background: var(--white);
+    border: 2px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .m-cart-item.loaded {
+    border-color: var(--red);
+    box-shadow: 3px 3px 0 var(--red);
+  }
+
+  .m-cart-row {
+    display: flex;
+    align-items: stretch;
+    cursor: pointer;
+  }
+
+  .m-cart-stripe {
+    width: 10px;
+    flex-shrink: 0;
+    border-right: 2px solid var(--black);
+  }
+
+  .m-cart-main {
+    flex: 1;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .m-cart-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .m-cart-code {
+    font-size: 11px;
+    color: var(--klein);
+    letter-spacing: 0.06em;
+  }
+
+  .m-cart-status {
+    font-size: 10px;
+    padding: 1px 5px;
+    background: var(--red);
+    color: var(--white);
+  }
+
+  .m-cart-title {
+    font-family: "ZpixFallback", monospace;
+    font-size: 13px;
+    color: var(--black);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m-cart-title.empty {
+    color: #938b7b;
+  }
+
+  .m-cart-edit-btn {
+    width: 42px;
+    background: var(--beige);
+    color: var(--black);
+    border: none;
+    border-left: 2px solid var(--black);
+    font-family: var(--font-pixel);
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .m-cart-editor {
+    padding: 8px 10px;
+    background: var(--beige);
+    border-top: 2px solid var(--black);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .m-cart-editor.hidden {
+    display: none;
+  }
 }

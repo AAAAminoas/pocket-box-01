@@ -339,6 +339,22 @@
     </div>
   </footer>
 
+  <!-- Mobile-Only Right-Edge Cartridge Drawer Toggle & Slide-Over Overlay (hidden on desktop!) -->
+  <button class="mobile-drawer-tab" id="btn-mobile-drawer" aria-label="Open Cartridge Drawer">
+    <span class="tab-dot"></span>
+    <span>PACKS</span>
+    <span class="tab-count">15</span>
+  </button>
+  <div class="mobile-drawer-backdrop hidden" id="mobile-drawer-backdrop"></div>
+  <aside class="mobile-drawer" id="mobile-drawer" aria-label="Cartridge Library Drawer">
+    <div class="mobile-drawer-head">
+      <span class="drawer-badge">ROM // 15</span>
+      <span class="drawer-sub">TAP TO LOAD</span>
+      <button class="cart-close-btn" id="btn-close-mobile-drawer" title="Close">✕</button>
+    </div>
+    <div class="mobile-drawer-list" id="mobile-drawer-list"></div>
+  </aside>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

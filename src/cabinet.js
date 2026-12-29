@@ -698,6 +698,14 @@ export class CartridgeCabinet {
     const rackRightAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.root.quaternion);
 
     for (const c of this.cartridges) {
+      const isInConsole = c.state === "inserted" || c.state === "inserting";
+      // On mobile, hide 3D cartridges sitting in the hidden rack; show ONLY the one inserting/inserted into the console!
+      if (!this.root.visible) {
+        c.group.visible = isInConsole;
+      } else {
+        c.group.visible = true;
+      }
+
       const isHovered = this.hoveredCart === c && c.state === "in_rack";
       const targetHover = isHovered ? 0.16 : 0;
       c.hoverOffset += (targetHover - c.hoverOffset) * Math.min(1, step * 14);

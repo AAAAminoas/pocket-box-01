@@ -65,6 +65,13 @@ const vinylNameEl = document.getElementById("vinyl-name");
 const btnVinylPrev = document.getElementById("btn-vinyl-prev");
 const btnVinylNext = document.getElementById("btn-vinyl-next");
 const btnVinylDrop = document.getElementById("btn-vinyl-drop");
+const btnMobileDrawer = document.getElementById("btn-mobile-drawer");
+const mobileDrawer = document.getElementById("mobile-drawer");
+const mobileDrawerBackdrop = document.getElementById("mobile-drawer-backdrop");
+const btnCloseMobileDrawer = document.getElementById("btn-close-mobile-drawer");
+const mobileDrawerList = document.getElementById("mobile-drawer-list");
+
+const isMobileViewport = () => window.innerWidth <= 768;
 
 // 1. Transparent WebGL Renderer — lets the bold retro editorial poster shine behind the 3D hardware!
 const renderer = new THREE.WebGLRenderer({
@@ -194,6 +201,35 @@ cabinet.addCartridgesToScene(scene);
 
 const vinyl = new VinylTurntable(materials);
 scene.add(vinyl.root);
+
+// Responsive Mobile Mode: Console is the SOLE centerpiece (hides vinyl & 3D rack; uses right drawer!)
+// Desktop (> 768px) remains 100% untouched!
+let lastMobileState = null;
+function applyResponsiveSceneMode(force = false) {
+  const mobile = isMobileViewport();
+  if (!force && mobile === lastMobileState) return;
+  lastMobileState = mobile;
+
+  vinyl.root.visible = !mobile;
+  cabinet.root.visible = !mobile;
+
+  if (mobile) {
+    if (cabinet.pulledCart) cabinet.returnToRack(cabinet.pulledCart, true);
+    if (vinyl.isPopped) vinyl.togglePop();
+    camera.fov = 36;
+    camera.position.set(0.0, 2.35, 10.6);
+    controls.target.set(0.0, 1.98, 0.15);
+    camera.updateProjectionMatrix();
+    controls.update();
+  } else {
+    closeMobileDrawer();
+    camera.fov = 34;
+    camera.position.copy(CAM_PRESETS.studio.pos);
+    controls.target.copy(CAM_PRESETS.studio.target);
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
+}
 
 // Redraw ALL dynamic 3D canvas textures once bundled pixel fonts finish loading
 window.addEventListener("font-ready-redraw", () => {
@@ -333,6 +369,121 @@ slotPills.forEach((pill, idx) => {
     syncHudState();
   });
 });
+
+// Mobile Right-Side Slide-Over Cartridge Drawer (one-tap auto-load + optional inline edit!)
+let expandedMobileEditId = null;
+
+function openMobileDrawer() {
+  mobileDrawer.classList.add("open");
+  mobileDrawerBackdrop.classList.remove("hidden");
+  renderMobileDrawerList();
+}
+
+function closeMobileDrawer() {
+  mobileDrawer.classList.remove("open");
+  mobileDrawerBackdrop.classList.add("hidden");
+}
+
+function renderMobileDrawerList() {
+  if (!mobileDrawerList) return;
+  mobileDrawerList.innerHTML = "";
+
+  cabinet.cartridges.forEach((cart) => {
+    const isLoaded = cabinet.insertedCart === cart;
+    const isEditing = expandedMobileEditId === cart.data.id;
+    const titleText = (cart.data.title || "").trim();
+
+    const item = document.createElement("div");
+    item.className = `m-cart-item${isLoaded ? " loaded" : ""}`;
+
+    const row = document.createElement("div");
+    row.className = "m-cart-row";
+
+    const stripe = document.createElement("div");
+    stripe.className = "m-cart-stripe";
+    stripe.style.background = cart.data.accent;
+
+    const main = document.createElement("div");
+    main.className = "m-cart-main";
+    main.innerHTML = `
+      <div class="m-cart-top">
+        <span class="m-cart-code">${cart.data.slotCode}</span>
+        ${isLoaded ? '<span class="m-cart-status">LOADED</span>' : ""}
+      </div>
+      <div class="m-cart-title${titleText ? "" : " empty"}">
+        ${titleText || "点击立即装载 / TAP TO LOAD"}
+      </div>
+    `;
+
+    // One-tap auto-load cartridge directly into the 3D console!
+    main.addEventListener("click", () => {
+      if (isLoaded) {
+        cabinet.returnToRack(cart);
+      } else {
+        cabinet.insertCartridge(cart);
+      }
+      syncHudState();
+      renderMobileDrawerList();
+      closeMobileDrawer();
+    });
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "m-cart-edit-btn";
+    editBtn.textContent = isEditing ? "OK" : "EDIT";
+    editBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      expandedMobileEditId = isEditing ? null : cart.data.id;
+      renderMobileDrawerList();
+    });
+
+    row.appendChild(stripe);
+    row.appendChild(main);
+    row.appendChild(editBtn);
+    item.appendChild(row);
+
+    // Optional collapsible inline editor
+    const editor = document.createElement("div");
+    editor.className = `m-cart-editor${isEditing ? "" : " hidden"}`;
+    if (isEditing) {
+      const inp = document.createElement("input");
+      inp.className = "field-input";
+      inp.maxLength = 28;
+      inp.placeholder = "留空可编辑项目名...";
+      inp.value = cart.data.title;
+      inp.addEventListener("input", () => {
+        cart.data.title = inp.value;
+        cabinet.refreshSticker(cart);
+        screen.updateCartData(cart.data);
+        const tEl = main.querySelector(".m-cart-title");
+        const val = inp.value.trim();
+        tEl.textContent = val || "点击立即装载 / TAP TO LOAD";
+        tEl.classList.toggle("empty", !val);
+        syncHudState();
+      });
+
+      const tagInp = document.createElement("input");
+      tagInp.className = "field-input field-input-sm";
+      tagInp.maxLength = 24;
+      tagInp.placeholder = "标签 / TAG...";
+      tagInp.value = cart.data.tag;
+      tagInp.addEventListener("input", () => {
+        cart.data.tag = tagInp.value;
+        cabinet.refreshSticker(cart);
+        screen.updateCartData(cart.data);
+      });
+
+      editor.appendChild(inp);
+      editor.appendChild(tagInp);
+    }
+
+    item.appendChild(editor);
+    mobileDrawerList.appendChild(item);
+  });
+}
+
+btnMobileDrawer?.addEventListener("click", openMobileDrawer);
+btnCloseMobileDrawer?.addEventListener("click", closeMobileDrawer);
+mobileDrawerBackdrop?.addEventListener("click", closeMobileDrawer);
 
 // 8. Raycasting & Tactile Pointer Interactions
 const raycaster = new THREE.Raycaster();
@@ -609,6 +760,7 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  applyResponsiveSceneMode();
 });
 
 // 11. Main Animation Loop
@@ -667,5 +819,6 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+applyResponsiveSceneMode(true);
 syncHudState();
 animate();
