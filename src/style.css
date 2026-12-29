@@ -204,6 +204,79 @@ body {
   -webkit-text-stroke: 2px rgba(242, 92, 25, 0.085);
 }
 
+/* Minimalist Single-Green Creeper Face: diagonal top-left -> bottom-right reveal & vanish every 5s */
+.poster-creeper-wrap {
+  position: absolute;
+  left: 22vw;
+  top: 52vh;
+  width: clamp(72px, 5.8vw, 102px);
+  height: clamp(72px, 5.8vw, 102px);
+  pointer-events: none;
+}
+
+.pixel-creeper-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 rgba(20, 21, 24, 0.22);
+  /* Soft diagonal mask sweeps from top-left to bottom-right to reveal, then continues top-left to bottom-right to fade out */
+  -webkit-mask-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 30%,
+    #000 42%,
+    #000 58%,
+    transparent 70%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 30%,
+    #000 42%,
+    #000 58%,
+    transparent 70%,
+    transparent 100%
+  );
+  -webkit-mask-size: 360% 360%;
+  mask-size: 360% 360%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: creeperDiagonalWave 5s ease-in-out infinite;
+}
+
+@keyframes creeperDiagonalWave {
+  0% {
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  38% {
+    -webkit-mask-position: 50% 50%;
+    mask-position: 50% 50%;
+    opacity: 0.9;
+  }
+  54% {
+    -webkit-mask-position: 50% 50%;
+    mask-position: 50% 50%;
+    opacity: 0.9;
+  }
+  86% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+    opacity: 0;
+  }
+  100% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+    opacity: 0;
+  }
+}
+
 /* Editorial Blueprint Reticle, Diagonal Hatch Bar, Tech Spec Block & Stamp */
 .poster-reticle {
   position: absolute;
