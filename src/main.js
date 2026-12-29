@@ -70,6 +70,13 @@ const mobileDrawer = document.getElementById("mobile-drawer");
 const mobileDrawerBackdrop = document.getElementById("mobile-drawer-backdrop");
 const btnCloseMobileDrawer = document.getElementById("btn-close-mobile-drawer");
 const mobileDrawerList = document.getElementById("mobile-drawer-list");
+const mobileTetrisBar = document.getElementById("mobile-tetris-bar");
+const mtLeft = document.getElementById("mt-left");
+const mtDown = document.getElementById("mt-down");
+const mtRight = document.getElementById("mt-right");
+const mtRotate = document.getElementById("mt-rotate");
+const mtPause = document.getElementById("mt-pause");
+const mtExit = document.getElementById("mt-exit");
 
 const isMobileViewport = () => window.innerWidth <= 768;
 
@@ -260,13 +267,16 @@ function syncHudState() {
   if (screen.isTetrisActive) {
     statusLed.classList.add("active");
     statusText.textContent = "BUILT-IN · TETRIS-01 ACTIVE";
+    mobileTetrisBar?.classList.remove("hidden");
   } else if (inserted) {
+    mobileTetrisBar?.classList.add("hidden");
     const label = (inserted.data.title || "").trim() || "UNTITLED PROJECT";
     ejectBar.classList.remove("hidden");
     ejectLabel.textContent = `LOADED: ${label.toUpperCase()}`;
     statusLed.classList.add("active");
     statusText.textContent = `ACTIVE · ${inserted.data.slotCode} LOADED`;
   } else {
+    mobileTetrisBar?.classList.add("hidden");
     ejectBar.classList.add("hidden");
     statusLed.classList.remove("active");
     statusText.textContent = pulled
@@ -485,6 +495,43 @@ btnMobileDrawer?.addEventListener("click", openMobileDrawer);
 btnCloseMobileDrawer?.addEventListener("click", closeMobileDrawer);
 mobileDrawerBackdrop?.addEventListener("click", closeMobileDrawer);
 
+// Mobile-Only Tetris Touch Controls (instant zero-latency pointerdown response!)
+const bindMobileTouch = (el, fn) => {
+  el?.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  });
+};
+bindMobileTouch(mtLeft, () => {
+  screen.movePiece(-1, 0);
+  sound.playRubberButtonPress(0);
+});
+bindMobileTouch(mtRight, () => {
+  screen.movePiece(1, 0);
+  sound.playRubberButtonPress(1);
+});
+bindMobileTouch(mtDown, () => {
+  screen.movePiece(0, 1);
+  sound.playRubberButtonPress(-1);
+});
+bindMobileTouch(mtRotate, () => {
+  if (screen.state === "tetris_play") {
+    screen.rotatePiece();
+    sound.playMechanicalDetent(false);
+    retroConsole.spring.velRotZ -= 0.35;
+  }
+});
+bindMobileTouch(mtPause, () => {
+  retroConsole.pressStartCapsule();
+  setTimeout(() => retroConsole.releaseStartCapsule(), 120);
+  syncHudState();
+});
+bindMobileTouch(mtExit, () => {
+  retroConsole.pressTetrisExit();
+  syncHudState();
+});
+
 // 8. Raycasting & Tactile Pointer Interactions
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -622,6 +669,10 @@ window.addEventListener("pointerup", () => {
         // Clean click on the 3D console while a cartridge is pulled out -> insert it!
         cabinet.insertCartridge(cabinet.pulledCart);
         syncHudState();
+      } else if (clickedConsoleBody && screen.state === "tetris_play") {
+        // Clean tap on the console body/screen during Tetris -> rotate piece 90°!
+        screen.rotatePiece();
+        sound.playMechanicalDetent(false);
       } else if (!clickedConsoleBody) {
         // Clean click on empty webpage whitespace -> smoothly reset pulled cartridge & upright vinyl!
         if (cabinet.pulledCart) {

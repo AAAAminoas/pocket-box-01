@@ -1202,7 +1202,8 @@ body {
    ========================================================= */
 .mobile-drawer-tab,
 .mobile-drawer-backdrop,
-.mobile-drawer {
+.mobile-drawer,
+.mobile-tetris-bar {
   display: none;
 }
 
@@ -1472,5 +1473,70 @@ body {
 
   .m-cart-editor.hidden {
     display: none;
+  }
+
+  /* Mobile-Only Tetris Touch Control Bar (only visible when Tetris is active!) */
+  .mobile-tetris-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 18px;
+    z-index: 38;
+    background: var(--white);
+    border: 2.5px solid var(--black);
+    box-shadow: 4px 4px 0 var(--black);
+    padding: 8px;
+    touch-action: manipulation;
+  }
+
+  .mobile-tetris-bar.hidden {
+    display: none;
+  }
+
+  .mt-btn {
+    font-family: var(--font-pixel);
+    height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    background: var(--beige);
+    color: var(--black);
+    border: 2px solid var(--black);
+    box-shadow: 2px 2px 0 var(--black);
+    font-size: 16px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mt-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--black);
+  }
+
+  .mt-rotate {
+    flex: 1;
+    background: var(--klein);
+    color: var(--white);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+  }
+
+  .mt-util {
+    background: #f25c19;
+    color: var(--white);
+    font-size: 13px;
+  }
+
+  .mt-exit {
+    background: var(--red);
+    color: var(--white);
+    font-size: 14px;
   }
 }
