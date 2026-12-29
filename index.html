@@ -65,37 +65,54 @@
     <div class="poster-reticle"></div>
     <div class="poster-hatch-bar"></div>
 
-    <!-- Right-Side Pixel-Art Decorative Elements (Tetrominoes, Pixel Equalizer, 8-Bit Coord Tag) -->
+    <!-- Right-Side Large Classic 8-Bit Pixel-Art Showcase (Space Invader, Arcade Ghost, Tetrominoes, Equalizer) -->
     <div class="poster-right-pixel-art">
-      <svg class="pixel-tetro-svg" viewBox="0 0 120 96" shape-rendering="crispEdges" aria-hidden="true">
+      <div class="pixel-sprites-row">
+        <!-- Classic 11x8 Space Invader Alien (Klein Blue) -->
+        <svg class="pixel-invader-svg" viewBox="0 0 11 8" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#002fa7" d="M2 0h1v1H2z M8 0h1v1H8z M3 1h1v1H3z M7 1h1v1H7z M2 2h7v1H2z M1 3h2v1H1z M4 3h3v1H4z M8 3h2v1H8z M0 4h11v1H0z M0 5h1v2H0z M2 5h7v1H2z M10 5h1v2H10z M2 6h1v1H2z M8 6h1v1H8z M3 7h2v1H3z M6 7h2v1H6z" />
+        </svg>
+
+        <!-- Classic 12x12 Arcade Pixel Ghost (Safety Orange + White/Black Eyes) -->
+        <svg class="pixel-ghost-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="#f25c19" d="M3 0h6v1H3z M2 1h8v1H2z M1 2h10v2H1z M0 4h12v7H0z M0 11h2v1H0z M3 11h2v1H3z M7 11h2v1H7z M10 11h2v1H10z" />
+          <rect x="2" y="4" width="3" height="3" fill="#faf8f2" />
+          <rect x="7" y="4" width="3" height="3" fill="#faf8f2" />
+          <rect x="3" y="5" width="2" height="2" fill="#002fa7" />
+          <rect x="8" y="5" width="2" height="2" fill="#002fa7" />
+        </svg>
+      </div>
+
+      <!-- Enlarged Pixel Tetromino Cluster + 8-Bit Heart -->
+      <svg class="pixel-tetro-svg" viewBox="0 0 144 104" shape-rendering="crispEdges" aria-hidden="true">
         <!-- Klein Blue L-Tetromino -->
-        <rect x="8" y="8" width="14" height="14" fill="#002fa7" stroke="#141518" stroke-width="2" />
-        <rect x="8" y="22" width="14" height="14" fill="#002fa7" stroke="#141518" stroke-width="2" />
-        <rect x="8" y="36" width="14" height="14" fill="#002fa7" stroke="#141518" stroke-width="2" />
-        <rect x="22" y="36" width="14" height="14" fill="#002fa7" stroke="#141518" stroke-width="2" />
+        <rect x="6" y="8" width="16" height="16" fill="#002fa7" stroke="#141518" stroke-width="2" />
+        <rect x="6" y="24" width="16" height="16" fill="#002fa7" stroke="#141518" stroke-width="2" />
+        <rect x="6" y="40" width="16" height="16" fill="#002fa7" stroke="#141518" stroke-width="2" />
+        <rect x="22" y="40" width="16" height="16" fill="#002fa7" stroke="#141518" stroke-width="2" />
 
         <!-- Safety Orange O-Tetromino -->
-        <rect x="64" y="14" width="14" height="14" fill="#f25c19" stroke="#141518" stroke-width="2" />
-        <rect x="78" y="14" width="14" height="14" fill="#f25c19" stroke="#141518" stroke-width="2" />
-        <rect x="64" y="28" width="14" height="14" fill="#f25c19" stroke="#141518" stroke-width="2" />
-        <rect x="78" y="28" width="14" height="14" fill="#f25c19" stroke="#141518" stroke-width="2" />
+        <rect x="68" y="10" width="16" height="16" fill="#f25c19" stroke="#141518" stroke-width="2" />
+        <rect x="84" y="10" width="16" height="16" fill="#f25c19" stroke="#141518" stroke-width="2" />
+        <rect x="68" y="26" width="16" height="16" fill="#f25c19" stroke="#141518" stroke-width="2" />
+        <rect x="84" y="26" width="16" height="16" fill="#f25c19" stroke="#141518" stroke-width="2" />
 
         <!-- Arcade Green S-Tetromino -->
-        <rect x="46" y="56" width="14" height="14" fill="#189b5b" stroke="#141518" stroke-width="2" />
-        <rect x="60" y="56" width="14" height="14" fill="#189b5b" stroke="#141518" stroke-width="2" />
-        <rect x="32" y="70" width="14" height="14" fill="#189b5b" stroke="#141518" stroke-width="2" />
-        <rect x="46" y="70" width="14" height="14" fill="#189b5b" stroke="#141518" stroke-width="2" />
+        <rect x="52" y="60" width="16" height="16" fill="#189b5b" stroke="#141518" stroke-width="2" />
+        <rect x="68" y="60" width="16" height="16" fill="#189b5b" stroke="#141518" stroke-width="2" />
+        <rect x="36" y="76" width="16" height="16" fill="#189b5b" stroke="#141518" stroke-width="2" />
+        <rect x="52" y="76" width="16" height="16" fill="#189b5b" stroke="#141518" stroke-width="2" />
 
-        <!-- Tiny Pixel Sparkle Stars -->
-        <rect x="104" y="54" width="4" height="12" fill="#d92626" />
-        <rect x="100" y="58" width="12" height="4" fill="#d92626" />
-        <rect x="46" y="12" width="4" height="4" fill="#141518" />
-        <rect x="96" y="78" width="4" height="4" fill="#002fa7" />
+        <!-- Classic 8-Bit Red Pixel Heart -->
+        <g transform="translate(106, 56) scale(3.6)">
+          <path fill="#d92626" d="M1 0h2v1H1z M5 0h2v1H5z M0 1h4v2H0z M4 1h4v2H4z M1 3h6v1H1z M2 4h4v1H2z M3 5h2v1H3z" />
+          <rect x="1" y="1" width="1" height="1" fill="#faf8f2" />
+        </g>
       </svg>
 
       <div class="pixel-eq-card">
         <div class="pixel-eq-head">
-          <span>CH-01 // PCM</span>
+          <span>CH-01 // 8-BIT PCM</span>
           <span class="eq-dot">■</span>
         </div>
         <div class="pixel-eq-bars">
@@ -106,11 +123,11 @@
           <i style="--h: 58%; --c: #189b5b"></i>
           <i style="--h: 95%; --c: #189b5b"></i>
           <i style="--h: 40%; --c: #d92626"></i>
-          <i style="--h: 74%; --c: #002fa7"></i>
+          <i style="--h: 78%; --c: #002fa7"></i>
         </div>
         <div class="pixel-eq-foot">
           <span>X:096 Y:144</span>
-          <span>8-BIT</span>
+          <span>STEREO</span>
         </div>
       </div>
 
@@ -130,9 +147,20 @@
         <i style="background:#189b5b"></i>
       </div>
     </div>
-    <div class="poster-stamp-circle">
-      <span>PB-01</span>
-      <small>1996</small>
+
+    <!-- Left-Side Stamp + Classic 8-Bit Pixel Mushroom / Star Sprite -->
+    <div class="poster-left-badge-row">
+      <div class="poster-stamp-circle">
+        <span>PB-01</span>
+        <small>1996</small>
+      </div>
+      <!-- Classic 8-Bit Pixel Star (Gold/Orange + Dark Outline) -->
+      <svg class="pixel-star-svg" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="#141518" d="M5 0h1v2H5z M4 2h3v1H4z M0 3h11v2H0z M1 5h9v2H1z M2 7h7v1H2z M1 8h4v2H1z M6 8h4v2H6z" />
+        <path fill="#f25c19" d="M5 1h1v2H5z M4 3h3v1H4z M1 4h9v1H1z M2 5h7v2H2z M3 7h5v1H3z M2 8h2v1H2z M7 8h2v1H7z" />
+        <rect x="4" y="4" width="1" height="2" fill="#141518" />
+        <rect x="6" y="4" width="1" height="2" fill="#141518" />
+      </svg>
     </div>
 
     <!-- Print Registration Crosshairs -->

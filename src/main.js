@@ -441,10 +441,22 @@ window.addEventListener("pointermove", (e) => {
 
 window.addEventListener("pointerup", () => {
   if (isDraggingConsole) {
-    // Clean click (not a drag) on the 3D console while a cartridge is pulled out -> insert it!
-    if (clickedConsoleBody && !consoleDragMoved && cabinet.pulledCart) {
-      cabinet.insertCartridge(cabinet.pulledCart);
-      syncHudState();
+    if (!consoleDragMoved) {
+      if (clickedConsoleBody && cabinet.pulledCart) {
+        // Clean click on the 3D console while a cartridge is pulled out -> insert it!
+        cabinet.insertCartridge(cabinet.pulledCart);
+        syncHudState();
+      } else if (!clickedConsoleBody) {
+        // Clean click on empty webpage whitespace -> smoothly reset pulled cartridge & upright vinyl!
+        if (cabinet.pulledCart) {
+          cabinet.returnToRack(cabinet.pulledCart);
+          syncHudState();
+        }
+        if (vinyl.isPopped) {
+          vinyl.togglePop();
+          syncVinylHud();
+        }
+      }
     }
     isDraggingConsole = false;
     clickedConsoleBody = false;
