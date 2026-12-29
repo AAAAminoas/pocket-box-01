@@ -145,13 +145,72 @@ body {
   font-size: 9px;
 }
 
+/* Full-Widescreen Architectural Column Guides & Giant Subtle Ghost Numerals */
+.poster-col-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.col-guide {
+  position: absolute;
+  top: 96px;
+  bottom: 92px;
+  width: 1px;
+  background: rgba(20, 21, 24, 0.12);
+}
+
+.col-guide span {
+  position: absolute;
+  top: 0;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(20, 21, 24, 0.36);
+  white-space: nowrap;
+}
+
+.col-guide-left {
+  left: 31vw;
+}
+.col-guide-left span {
+  right: 8px;
+}
+
+.col-guide-right {
+  right: 31vw;
+}
+.col-guide-right span {
+  left: 8px;
+}
+
+.poster-ghost-num {
+  position: absolute;
+  font-size: clamp(160px, 19vw, 310px);
+  line-height: 0.85;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(0, 47, 167, 0.085);
+  pointer-events: none;
+  user-select: none;
+}
+
+.poster-ghost-left {
+  left: 14vw;
+  top: 46vh;
+}
+
+.poster-ghost-right {
+  right: 16vw;
+  top: 44vh;
+  -webkit-text-stroke: 2px rgba(242, 92, 25, 0.085);
+}
+
 /* Editorial Blueprint Reticle, Diagonal Hatch Bar, Tech Spec Block & Stamp */
 .poster-reticle {
   position: absolute;
-  top: 108px;
-  right: 88px;
-  width: 280px;
-  height: 280px;
+  top: 104px;
+  right: 5vw;
+  width: clamp(260px, 23vw, 400px);
+  height: clamp(260px, 23vw, 400px);
   border-radius: 50%;
   border: 1.5px dashed rgba(0, 47, 167, 0.24);
 }
@@ -159,7 +218,7 @@ body {
 .poster-reticle::before {
   content: "";
   position: absolute;
-  inset: 34px;
+  inset: 42px;
   border-radius: 50%;
   border: 1.5px solid rgba(20, 21, 24, 0.14);
 }
@@ -168,8 +227,8 @@ body {
   content: "";
   position: absolute;
   left: 50%;
-  top: -16px;
-  bottom: -16px;
+  top: -18px;
+  bottom: -18px;
   width: 1px;
   background: rgba(0, 47, 167, 0.16);
 }
@@ -177,38 +236,38 @@ body {
 .poster-hatch-bar {
   position: absolute;
   top: 96px;
-  right: 92px;
-  width: 136px;
-  height: 12px;
+  right: 5vw;
+  width: clamp(150px, 14vw, 240px);
+  height: 14px;
   border: 2px solid var(--black);
   background: repeating-linear-gradient(
     -45deg,
     var(--klein) 0px,
-    var(--klein) 6px,
-    var(--beige) 6px,
-    var(--beige) 12px
+    var(--klein) 7px,
+    var(--beige) 7px,
+    var(--beige) 14px
   );
-  opacity: 0.78;
+  opacity: 0.82;
 }
 
 .poster-spec-block {
   position: absolute;
-  left: 60px;
-  top: 340px;
-  width: 226px;
-  border-top: 2.5px solid rgba(20, 21, 24, 0.42);
-  border-bottom: 2.5px solid rgba(20, 21, 24, 0.42);
-  padding: 11px 0;
+  left: 4.5vw;
+  top: 38vh;
+  width: clamp(230px, 21vw, 350px);
+  border-top: 2.5px solid rgba(20, 21, 24, 0.45);
+  border-bottom: 2.5px solid rgba(20, 21, 24, 0.45);
+  padding: 14px 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  opacity: 0.82;
+  gap: 9px;
+  opacity: 0.86;
 }
 
 .spec-row {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: clamp(13px, 1vw, 16px);
   letter-spacing: 0.08em;
 }
 
@@ -223,98 +282,114 @@ body {
 
 .poster-palette-bar {
   display: flex;
-  gap: 5px;
-  margin-top: 5px;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 .poster-palette-bar i {
   display: block;
   flex: 1;
-  height: 10px;
+  height: 12px;
   border: 1.5px solid var(--black);
 }
 
 .poster-left-badge-row {
   position: absolute;
-  left: 64px;
-  top: 498px;
+  left: 4.5vw;
+  top: 56vh;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: clamp(18px, 2vw, 32px);
 }
 
 .poster-stamp-circle {
-  width: 86px;
-  height: 86px;
+  width: clamp(82px, 6.2vw, 108px);
+  height: clamp(82px, 6.2vw, 108px);
   border-radius: 50%;
-  border: 2.5px solid rgba(217, 38, 38, 0.52);
-  color: rgba(217, 38, 38, 0.68);
+  border: 2.5px solid rgba(217, 38, 38, 0.56);
+  color: rgba(217, 38, 38, 0.72);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   transform: rotate(-12deg);
-  font-size: 17px;
+  font-size: clamp(16px, 1.3vw, 22px);
   line-height: 1.08;
 }
 
 .poster-stamp-circle small {
-  font-size: 13px;
+  font-size: clamp(12px, 0.95vw, 16px);
 }
 
 .pixel-star-svg {
-  width: 68px;
-  height: 68px;
-  opacity: 0.82;
+  width: clamp(68px, 5.2vw, 94px);
+  height: clamp(68px, 5.2vw, 94px);
+  opacity: 0.88;
   filter: drop-shadow(3px 3px 0 rgba(20, 21, 24, 0.16));
 }
 
-/* Right-Side Enlarged Classic 8-Bit Pixel-Art Editorial Elements */
+.pixel-pad-svg {
+  width: clamp(88px, 6.8vw, 122px);
+  height: auto;
+  opacity: 0.86;
+  filter: drop-shadow(3px 3px 0 rgba(20, 21, 24, 0.16));
+}
+
+/* Right-Side Widescreen Enlarged Classic 8-Bit Pixel-Art Editorial Elements */
 .poster-right-pixel-art {
   position: absolute;
-  top: 132px;
-  right: 84px;
-  width: 248px;
+  top: 128px;
+  right: 5vw;
+  width: clamp(250px, 22vw, 380px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 18px;
-  opacity: 0.85;
+  gap: clamp(18px, 2.2vh, 28px);
+  opacity: 0.88;
 }
 
 .pixel-sprites-row {
+  width: 100%;
   display: flex;
   align-items: flex-end;
-  justify-content: flex-end;
-  gap: 22px;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .pixel-invader-svg {
-  width: 88px;
-  height: 64px;
-  filter: drop-shadow(3px 3px 0 rgba(20, 21, 24, 0.16));
+  width: clamp(86px, 6.8vw, 120px);
+  height: auto;
+  filter: drop-shadow(4px 4px 0 rgba(20, 21, 24, 0.16));
 }
 
 .pixel-ghost-svg {
-  width: 78px;
-  height: 78px;
-  filter: drop-shadow(3px 3px 0 rgba(20, 21, 24, 0.16));
+  width: clamp(74px, 5.8vw, 102px);
+  height: auto;
+  filter: drop-shadow(4px 4px 0 rgba(20, 21, 24, 0.16));
+}
+
+.pixel-mush-svg {
+  width: clamp(72px, 5.6vw, 98px);
+  height: auto;
+  filter: drop-shadow(4px 4px 0 rgba(20, 21, 24, 0.16));
 }
 
 .pixel-tetro-svg {
-  width: 204px;
+  width: 100%;
+  max-width: 340px;
   height: auto;
-  filter: drop-shadow(3px 3px 0 rgba(20, 21, 24, 0.15));
+  filter: drop-shadow(4px 4px 0 rgba(20, 21, 24, 0.15));
 }
 
 .pixel-eq-card {
-  width: 232px;
-  border: 2.5px solid rgba(20, 21, 24, 0.5);
-  background: rgba(250, 248, 242, 0.62);
-  padding: 10px 12px;
+  width: 100%;
+  border: 2.5px solid rgba(20, 21, 24, 0.52);
+  background: rgba(250, 248, 242, 0.68);
+  box-shadow: 5px 5px 0 rgba(20, 21, 24, 0.14);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .pixel-eq-head,
@@ -322,22 +397,21 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: clamp(12px, 0.9vw, 14px);
   letter-spacing: 0.08em;
-  color: rgba(20, 21, 24, 0.78);
+  color: rgba(20, 21, 24, 0.8);
 }
 
-.eq-dot {
+.eq-score {
   color: var(--red);
-  font-size: 10px;
 }
 
 .pixel-eq-bars {
-  height: 50px;
+  height: clamp(50px, 6vh, 72px);
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  padding-top: 5px;
+  padding-top: 6px;
   border-top: 1.5px dashed rgba(20, 21, 24, 0.24);
   border-bottom: 1.5px dashed rgba(20, 21, 24, 0.24);
 }
@@ -348,9 +422,9 @@ body {
   background: repeating-linear-gradient(
     to top,
     var(--c) 0px,
-    var(--c) 5px,
-    transparent 5px,
-    transparent 8px
+    var(--c) 6px,
+    transparent 6px,
+    transparent 9px
   );
   animation: pixelEqPulse 1.8s steps(4, end) infinite alternate;
 }
@@ -365,16 +439,16 @@ body {
 }
 
 .pixel-dither-strip {
-  width: 214px;
-  height: 16px;
+  width: 100%;
+  height: 18px;
   border: 2px solid rgba(20, 21, 24, 0.45);
   background-image:
     linear-gradient(45deg, rgba(0, 47, 167, 0.48) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(0, 47, 167, 0.48) 25%, transparent 25%),
     linear-gradient(45deg, transparent 75%, rgba(242, 92, 25, 0.48) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(242, 92, 25, 0.48) 75%);
-  background-size: 10px 10px;
-  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
 
 /* Print registration crosshairs */
