@@ -17,6 +17,31 @@ if (document.fonts && document.fonts.ready) {
   });
 }
 
+// Build 8x8 minimalist wireframe pixel Creeper grid (pixel-by-pixel stepped diagonal wave every 5s)
+const creeperEl = document.getElementById("poster-creeper");
+if (creeperEl) {
+  const CREEPER_MAP = [
+    "........",
+    ".XX..XX.",
+    ".XX..XX.",
+    "...XX...",
+    "..XXXX..",
+    "..XXXX..",
+    "..X..X..",
+    "........",
+  ];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const cell = document.createElement("span");
+      const isFeature = CREEPER_MAP[r][c] === "X";
+      cell.className = `creeper-px ${isFeature ? "is-feature" : "is-face"}`;
+      // Discrete diagonal pixel-step delay from top-left (0,0) to bottom-right (7,7)
+      cell.style.setProperty("--d", `${((r + c) * 0.085).toFixed(3)}s`);
+      creeperEl.appendChild(cell);
+    }
+  }
+}
+
 const wrap = document.getElementById("canvas-wrap");
 const cartCard = document.getElementById("cart-card");
 const cartSlotBadge = document.getElementById("cart-slot-badge");

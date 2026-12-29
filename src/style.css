@@ -204,77 +204,44 @@ body {
   -webkit-text-stroke: 2px rgba(242, 92, 25, 0.085);
 }
 
-/* Minimalist Single-Green Creeper Face: diagonal top-left -> bottom-right reveal & vanish every 5s */
+/* Minimalist Hollow Wireframe Pixel Creeper Face (BOX-style colored outline squares, pixel-stepped 5s wave!) */
 .poster-creeper-wrap {
   position: absolute;
-  left: 22vw;
+  left: 20.5vw;
   top: 52vh;
-  width: clamp(72px, 5.8vw, 102px);
-  height: clamp(72px, 5.8vw, 102px);
+  width: clamp(88px, 6.8vw, 120px);
+  height: clamp(88px, 6.8vw, 120px);
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
   pointer-events: none;
 }
 
-.pixel-creeper-svg {
+.creeper-px {
   width: 100%;
   height: 100%;
-  display: block;
-  border: 2.5px solid var(--black);
-  box-shadow: 4px 4px 0 rgba(20, 21, 24, 0.22);
-  /* Soft diagonal mask sweeps from top-left to bottom-right to reveal, then continues top-left to bottom-right to fade out */
-  -webkit-mask-image: linear-gradient(
-    135deg,
-    transparent 0%,
-    transparent 30%,
-    #000 42%,
-    #000 58%,
-    transparent 70%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    135deg,
-    transparent 0%,
-    transparent 30%,
-    #000 42%,
-    #000 58%,
-    transparent 70%,
-    transparent 100%
-  );
-  -webkit-mask-size: 360% 360%;
-  mask-size: 360% 360%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  animation: creeperDiagonalWave 5s ease-in-out infinite;
+  background: transparent;
+  opacity: 0;
+  animation: creeperPixelStep 5s steps(1, end) infinite;
+  animation-delay: var(--d, 0s);
 }
 
-@keyframes creeperDiagonalWave {
-  0% {
-    -webkit-mask-position: 100% 100%;
-    mask-position: 100% 100%;
-    opacity: 0;
-  }
-  8% {
-    opacity: 0.9;
-  }
-  38% {
-    -webkit-mask-position: 50% 50%;
-    mask-position: 50% 50%;
-    opacity: 0.9;
-  }
-  54% {
-    -webkit-mask-position: 50% 50%;
-    mask-position: 50% 50%;
-    opacity: 0.9;
-  }
-  86% {
-    -webkit-mask-position: 0% 0%;
-    mask-position: 0% 0%;
-    opacity: 0;
-  }
-  100% {
-    -webkit-mask-position: 0% 0%;
-    mask-position: 0% 0%;
-    opacity: 0;
-  }
+/* Outer face hollow green outline blocks (just like BOX-01 wireframe style!) */
+.creeper-px.is-face {
+  border: 1.5px solid rgba(24, 155, 91, 0.52);
+}
+
+/* Classic Creeper eyes & frown mouth in crisper bold green/ink outline squares */
+.creeper-px.is-feature {
+  border: 2px solid #189b5b;
+  box-shadow: inset 0 0 0 1px rgba(24, 155, 91, 0.25);
+}
+
+@keyframes creeperPixelStep {
+  0% { opacity: 1; }
+  44% { opacity: 0; }
+  100% { opacity: 0; }
 }
 
 /* Editorial Blueprint Reticle, Diagonal Hatch Bar, Tech Spec Block & Stamp */
