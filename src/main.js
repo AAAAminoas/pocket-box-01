@@ -1,0 +1,634 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { createMaterials, createStudioEnvironment } from "./materials.js";
+import { ConsoleScreen } from "./screen.js";
+import { RetroConsole } from "./console.js";
+import { CartridgeCabinet } from "./cabinet.js";
+import { VinylTurntable } from "./vinyl.js";
+import { sound } from "./sound.js";
+
+if (document.fonts && document.fonts.ready) {
+  Promise.all([
+    document.fonts.ready,
+    document.fonts.load('900 132px "SwissBoldSans"').catch(() => null),
+  ]).then(() => {
+    window.dispatchEvent(new Event("font-ready-redraw"));
+  });
+}
+
+const wrap = document.getElementById("canvas-wrap");
+const cartCard = document.getElementById("cart-card");
+const cartSlotBadge = document.getElementById("cart-slot-badge");
+const cartTitleInput = document.getElementById("cart-title-input");
+const cartTagInput = document.getElementById("cart-tag-input");
+const cartDescInput = document.getElementById("cart-desc-input");
+const btnInsertCart = document.getElementById("btn-insert-cart");
+const btnPutbackCart = document.getElementById("btn-putback-cart");
+const btnReturnCart = document.getElementById("btn-return-cart");
+const ejectBar = document.getElementById("eject-bar");
+const ejectLabel = document.getElementById("eject-label");
+const btnEjectCart = document.getElementById("btn-eject-cart");
+const statusLed = document.getElementById("status-led");
+const statusText = document.getElementById("status-text");
+const btnSoundToggle = document.getElementById("btn-sound-toggle");
+const teleJoy = document.getElementById("tele-joy");
+const camBtns = Array.from(document.querySelectorAll(".cam-btn"));
+const slotPills = Array.from(document.querySelectorAll(".slot-pill"));
+const vinylSwitcher = document.getElementById("vinyl-switcher");
+const vinylNameEl = document.getElementById("vinyl-name");
+const btnVinylPrev = document.getElementById("btn-vinyl-prev");
+const btnVinylNext = document.getElementById("btn-vinyl-next");
+const btnVinylDrop = document.getElementById("btn-vinyl-drop");
+
+// 1. Transparent WebGL Renderer — lets the bold retro editorial poster shine behind the 3D hardware!
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: true,
+  powerPreference: "high-performance",
+});
+renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+wrap.appendChild(renderer.domElement);
+
+// 2. Scene with Studio Softbox Environment
+const scene = new THREE.Scene();
+scene.environment = createStudioEnvironment(renderer);
+
+// 3. Camera & Smooth Preset Transitions
+// Console is dead-center on its Liquid Glass pedestal; 9-cartridge caddy sits in bottom-right corner of page!
+const CAM_PRESETS = {
+  studio: {
+    pos: new THREE.Vector3(0.32, 3.05, 9.75),
+    target: new THREE.Vector3(0.28, 1.9, 0.25),
+  },
+  console: {
+    pos: new THREE.Vector3(-0.28, 2.55, 6.45),
+    target: new THREE.Vector3(0.0, 2.02, 0.15),
+  },
+  rack: {
+    pos: new THREE.Vector3(3.45, 2.05, 6.15),
+    target: new THREE.Vector3(2.85, 0.55, 2.3),
+  },
+};
+
+let activeCamGoal = null;
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 60);
+camera.position.copy(CAM_PRESETS.studio.pos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(CAM_PRESETS.studio.target);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.enableRotate = false; // Mouse drag now rotates ONLY the game console, keeping corner vinyl & rack locked!
+controls.enablePan = false;
+controls.minDistance = 4.6;
+controls.maxDistance = 12.5;
+controls.update();
+
+function setCameraPreset(key) {
+  const preset = CAM_PRESETS[key];
+  if (!preset) return;
+  activeCamGoal = {
+    pos: preset.pos.clone(),
+    target: preset.target.clone(),
+  };
+  if (key === "studio") {
+    retroConsole.resetUserRotation();
+  }
+  camBtns.forEach((b) => b.classList.toggle("active", b.dataset.cam === key));
+}
+
+camBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam));
+});
+
+// 4. Clean Neutral-Daylight Editorial Studio Lighting + Interactive Raking Texture Light!
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xbab4a8, 0.82);
+scene.add(hemiLight);
+
+// Crisp neutral-white key light (eliminates aged yellow tint on cream/ivory console!)
+const keyLight = new THREE.DirectionalLight(0xfffdf8, 2.25);
+keyLight.position.set(-4.6, 9.0, 6.4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 24;
+keyLight.shadow.camera.left = -7.5;
+keyLight.shadow.camera.right = 7.5;
+keyLight.shadow.camera.top = 7.5;
+keyLight.shadow.camera.bottom = -5.5;
+keyLight.shadow.bias = -0.0005;
+keyLight.shadow.normalBias = 0.02;
+scene.add(keyLight);
+
+// Interactive Raking Studio Texture Light — sweeps gently with pointer to catch ABS micro-grain & bevels!
+const rakingLight = new THREE.PointLight(0xffffff, 18, 16, 1.8);
+rakingLight.position.set(-1.2, 3.8, 4.2);
+scene.add(rakingLight);
+const rakingTargetPos = new THREE.Vector3(-1.2, 3.8, 4.2);
+
+// Crisp Klein-tinted rim light catching right bevels & brushed aluminum
+const rimLight = new THREE.DirectionalLight(0xb8d4ff, 1.18);
+rimLight.position.set(7.2, 5.2, -4.5);
+scene.add(rimLight);
+
+// Soft clean front fill
+const fillLight = new THREE.DirectionalLight(0xfaf8f4, 0.45);
+fillLight.position.set(3.5, 2.2, 6.5);
+scene.add(fillLight);
+
+// 5. Materials & Generous View-Dependent Liquid Glass Pedestal (under centered console)
+const materials = createMaterials();
+
+const plinthGroup = new THREE.Group();
+plinthGroup.position.set(0.0, 0, 0.15);
+
+// Larger, sleek architectural Liquid Glass slab (wider & deeper footprint, still thin & glass-clear!)
+const glassGeo = new RoundedBoxGeometry(5.1, 0.135, 3.05, 8, 0.06);
+const glassSlab = new THREE.Mesh(glassGeo, materials.liquidGlassPlinth);
+glassSlab.position.y = -0.07;
+plinthGroup.add(glassSlab);
+
+scene.add(plinthGroup);
+
+// 6. Build Slender Centered Console, Bottom-Right 9-Cartridge Rack, and Bottom-Left Spinning Vinyl!
+const screen = new ConsoleScreen();
+const retroConsole = new RetroConsole(materials, screen);
+retroConsole.root.position.set(0.0, 0, 0.15);
+scene.add(retroConsole.root);
+
+const cabinet = new CartridgeCabinet(materials, retroConsole);
+scene.add(cabinet.root);
+cabinet.addCartridgesToScene(scene);
+
+const vinyl = new VinylTurntable(materials);
+scene.add(vinyl.root);
+
+// Redraw ALL dynamic 3D canvas textures once bundled pixel fonts finish loading
+window.addEventListener("font-ready-redraw", () => {
+  screen.render();
+  retroConsole.refreshFaceplateDecal();
+  cabinet.refreshIndexPlate();
+  vinyl.refreshLabel();
+  for (const c of cabinet.cartridges) {
+    cabinet.refreshSticker(c);
+  }
+});
+
+// 7. HUD & Editable Cartridge Card Sync (keeps camera completely steady on cartridge select!)
+function syncHudState() {
+  const pulled = cabinet.pulledCart;
+  const inserted = cabinet.insertedCart;
+
+  if (pulled) {
+    cartCard.classList.remove("hidden");
+    cartSlotBadge.textContent = pulled.data.slotCode;
+    if (document.activeElement !== cartTitleInput) cartTitleInput.value = pulled.data.title;
+    if (document.activeElement !== cartTagInput) cartTagInput.value = pulled.data.tag;
+    if (document.activeElement !== cartDescInput) cartDescInput.value = pulled.data.desc;
+  } else {
+    cartCard.classList.add("hidden");
+  }
+
+  if (screen.isTetrisActive) {
+    statusLed.classList.add("active");
+    statusText.textContent = "BUILT-IN · TETRIS-01 ACTIVE";
+  } else if (inserted) {
+    const label = (inserted.data.title || "").trim() || "UNTITLED PROJECT";
+    ejectBar.classList.remove("hidden");
+    ejectLabel.textContent = `LOADED: ${label.toUpperCase()}`;
+    statusLed.classList.add("active");
+    statusText.textContent = `ACTIVE · ${inserted.data.slotCode} LOADED`;
+  } else {
+    ejectBar.classList.add("hidden");
+    statusLed.classList.remove("active");
+    statusText.textContent = pulled
+      ? `INSPECTING · ${pulled.data.slotCode}`
+      : "STANDBY · NO CARTRIDGE";
+  }
+
+  // Sync bottom quick rack slot pills
+  slotPills.forEach((pill, idx) => {
+    const cart = cabinet.cartridges[idx];
+    pill.classList.toggle("pulled", cart && cart.state === "pulled_out");
+    pill.classList.toggle("loaded", cart && (cart.state === "inserted" || cart.state === "inserting"));
+  });
+}
+
+function syncTelemetry() {
+  // Update mini 4-key indicators
+  for (const b of retroConsole.buttons) {
+    const el = document.getElementById(`tele-${b.id}`);
+    if (el) el.classList.toggle("active", b.pressed);
+  }
+  // Update 8-way mechanical joystick readout
+  const dir = screen.joystickDir || "CENTER";
+  if (teleJoy.textContent !== dir) {
+    teleJoy.textContent = dir;
+    teleJoy.classList.toggle("engaged", dir !== "CENTER");
+  }
+}
+
+function handleCartInputEdit() {
+  const pulled = cabinet.pulledCart;
+  if (!pulled) return;
+  pulled.data.title = cartTitleInput.value;
+  pulled.data.tag = cartTagInput.value;
+  pulled.data.desc = cartDescInput.value;
+  cabinet.refreshSticker(pulled);
+  screen.updateCartData(pulled.data);
+  syncHudState();
+}
+
+cartTitleInput.addEventListener("input", handleCartInputEdit);
+cartTagInput.addEventListener("input", handleCartInputEdit);
+cartDescInput.addEventListener("input", handleCartInputEdit);
+
+btnInsertCart.addEventListener("click", () => {
+  if (!cabinet.pulledCart) return;
+  cabinet.insertCartridge(cabinet.pulledCart);
+  syncHudState();
+});
+
+const returnCurrentCart = () => {
+  if (!cabinet.pulledCart) return;
+  cabinet.returnToRack(cabinet.pulledCart);
+  syncHudState();
+};
+btnPutbackCart.addEventListener("click", returnCurrentCart);
+btnReturnCart.addEventListener("click", returnCurrentCart);
+
+btnEjectCart.addEventListener("click", () => {
+  cabinet.ejectInserted();
+  syncHudState();
+});
+
+btnSoundToggle.addEventListener("click", () => {
+  const on = sound.toggle();
+  btnSoundToggle.textContent = on ? "SFX: ON" : "SFX: OFF";
+  btnSoundToggle.classList.toggle("muted", !on);
+});
+
+// Vinyl Q-bounce pop-up & left/right record switching UI
+function syncVinylHud() {
+  vinylSwitcher.classList.toggle("hidden", !vinyl.isPopped);
+  vinylNameEl.textContent = vinyl.currentRecord.name;
+}
+btnVinylPrev.addEventListener("click", () => {
+  vinyl.switchRecord(-1);
+  syncVinylHud();
+});
+btnVinylNext.addEventListener("click", () => {
+  vinyl.switchRecord(1);
+  syncVinylHud();
+});
+btnVinylDrop.addEventListener("click", () => {
+  if (vinyl.isPopped) {
+    vinyl.togglePop();
+    syncVinylHud();
+  }
+});
+
+// Quick rack slot buttons on bottom dock
+slotPills.forEach((pill, idx) => {
+  pill.addEventListener("click", () => {
+    const cart = cabinet.cartridges[idx];
+    if (!cart) return;
+    if (cart.state === "pulled_out") {
+      cabinet.returnToRack(cart);
+    } else {
+      cabinet.pullOut(cart);
+    }
+    syncHudState();
+  });
+});
+
+// 8. Raycasting & Tactile Pointer Interactions
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+let activePressedButton = null;
+let joystickDragOrigin = { x: 0, y: 0 };
+let isDraggingConsole = false;
+let consoleDragStart = { x: 0, y: 0 };
+let consoleDragLast = { x: 0, y: 0 };
+let consoleDragMoved = false;
+let clickedConsoleBody = false;
+
+function updatePointer(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+const interactiveTargets = [
+  ...retroConsole.buttonMeshes,
+  retroConsole.joystick.hitMesh,
+  ...cabinet.hitMeshes,
+  ...vinyl.hitMeshes,
+];
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  updatePointer(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(interactiveTargets, false);
+
+  if (hits.length === 0) {
+    // Check if the user clicked on the 3D game console body itself (for click-to-insert when a cartridge is pulled out!)
+    const consoleHits = raycaster.intersectObject(retroConsole.bodyGroup, true);
+    clickedConsoleBody = consoleHits.length > 0;
+    isDraggingConsole = true;
+    consoleDragStart = { x: e.clientX, y: e.clientY };
+    consoleDragLast = { x: e.clientX, y: e.clientY };
+    consoleDragMoved = false;
+    wrap.classList.add("dragging");
+    return;
+  }
+  const hit = hits[0].object;
+  const meta = hit.userData;
+
+  if (meta.type === "button") {
+    activePressedButton = meta.button;
+    retroConsole.pressButton(activePressedButton);
+  } else if (meta.type === "tetrisSwitch") {
+    retroConsole.pressTetrisSwitch();
+    syncHudState();
+  } else if (meta.type === "tetrisExitSwitch") {
+    retroConsole.pressTetrisExit();
+    syncHudState();
+  } else if (meta.type === "startButton") {
+    retroConsole.pressStartCapsule();
+    syncHudState();
+  } else if (meta.type === "joystick") {
+    retroConsole.joystick.isDragging = true;
+    joystickDragOrigin = { x: e.clientX, y: e.clientY };
+    wrap.classList.add("dragging");
+  } else if (meta.type === "vinyl") {
+    vinyl.togglePop();
+    syncVinylHud();
+  } else if (meta.type === "cartridge") {
+    const cart = meta.cart;
+    if (cart.state === "in_rack") {
+      cabinet.pullOut(cart);
+      syncHudState();
+    } else if (cart.state === "pulled_out") {
+      // Clicking the pulled-out cartridge again smoothly returns it back into the rack!
+      cabinet.returnToRack(cart);
+      syncHudState();
+    } else if (cart.state === "inserted") {
+      cabinet.ejectInserted();
+      syncHudState();
+    }
+  }
+});
+
+// Double-click canvas to smoothly reset console rotation to front view
+renderer.domElement.addEventListener("dblclick", () => {
+  retroConsole.resetUserRotation();
+});
+
+window.addEventListener("pointermove", (e) => {
+  // Update interactive external studio raking light — physically illuminates screen glass & ABS grain!
+  const nx = (e.clientX / window.innerWidth) * 2 - 1;
+  const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+  rakingTargetPos.set(nx * 4.8 + 0.4, ny * 2.8 + 3.2, 4.6);
+
+  if (isDraggingConsole) {
+    const dx = e.clientX - consoleDragLast.x;
+    const dy = e.clientY - consoleDragLast.y;
+    consoleDragLast = { x: e.clientX, y: e.clientY };
+    if (Math.hypot(e.clientX - consoleDragStart.x, e.clientY - consoleDragStart.y) > 5) {
+      consoleDragMoved = true;
+    }
+    retroConsole.rotateByDrag(dx, dy);
+    return;
+  }
+
+  if (retroConsole.joystick.isDragging) {
+    const dx = (e.clientX - joystickDragOrigin.x) / 48;
+    const dy = -(e.clientY - joystickDragOrigin.y) / 48;
+    retroConsole.setJoystickRawInput(
+      THREE.MathUtils.clamp(dx, -1, 1),
+      THREE.MathUtils.clamp(dy, -1, 1)
+    );
+    return;
+  }
+
+  updatePointer(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(interactiveTargets, false);
+
+  let hoveredCart = null;
+  if (hits.length > 0) {
+    wrap.classList.add("pointer");
+    const meta = hits[0].object.userData;
+    if (meta.type === "cartridge") hoveredCart = meta.cart;
+  } else if (cabinet.pulledCart && raycaster.intersectObject(retroConsole.bodyGroup, true).length > 0) {
+    // Show pointer cursor over the console when a cartridge is ready to be inserted!
+    wrap.classList.add("pointer");
+  } else {
+    wrap.classList.remove("pointer");
+  }
+  cabinet.hoveredCart = hoveredCart;
+});
+
+window.addEventListener("pointerup", () => {
+  if (isDraggingConsole) {
+    // Clean click (not a drag) on the 3D console while a cartridge is pulled out -> insert it!
+    if (clickedConsoleBody && !consoleDragMoved && cabinet.pulledCart) {
+      cabinet.insertCartridge(cabinet.pulledCart);
+      syncHudState();
+    }
+    isDraggingConsole = false;
+    clickedConsoleBody = false;
+    consoleDragMoved = false;
+    wrap.classList.remove("dragging");
+  }
+  if (activePressedButton) {
+    retroConsole.releaseButton(activePressedButton);
+    activePressedButton = null;
+  }
+  retroConsole.releaseStartCapsule();
+  if (retroConsole.joystick.isDragging) {
+    retroConsole.releaseJoystick();
+    wrap.classList.remove("dragging");
+  }
+});
+
+// 9. Keyboard Controls (WASD -> 4 Left Q-Bounce Buttons, Arrow Keys -> Right Mechanical Joystick)
+const heldArrows = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+function isTypingInInput() {
+  const tag = document.activeElement?.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA";
+}
+
+function updateKeyboardJoystick() {
+  const x = (heldArrows.ArrowRight ? 1 : 0) - (heldArrows.ArrowLeft ? 1 : 0);
+  const y = (heldArrows.ArrowUp ? 1 : 0) - (heldArrows.ArrowDown ? 1 : 0);
+  retroConsole.setJoystickRawInput(x, y);
+}
+
+window.addEventListener("keydown", (e) => {
+  if (isTypingInInput()) return;
+
+  if ((e.code === "Enter" || e.code === "Space") && !e.repeat) {
+    e.preventDefault();
+    retroConsole.pressStartCapsule();
+    syncHudState();
+    return;
+  }
+
+  // Classic R key: Rotate Tetris piece 90° clockwise!
+  if (e.code === "KeyR" && !e.repeat) {
+    if (screen.state === "tetris_play") {
+      e.preventDefault();
+      screen.rotatePiece();
+      sound.playMechanicalDetent(false);
+    }
+    return;
+  }
+
+  const btn = retroConsole.buttons.find((b) => b.key === e.code);
+  if (btn && !e.repeat) {
+    retroConsole.pressButton(btn);
+    return;
+  }
+
+  if (e.code in heldArrows) {
+    e.preventDefault();
+    if (!heldArrows[e.code]) {
+      heldArrows[e.code] = true;
+      updateKeyboardJoystick();
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Enter" || e.code === "Space") {
+    retroConsole.releaseStartCapsule();
+    return;
+  }
+  const btn = retroConsole.buttons.find((b) => b.key === e.code);
+  if (btn) {
+    retroConsole.releaseButton(btn);
+    return;
+  }
+  if (e.code in heldArrows) {
+    heldArrows[e.code] = false;
+    updateKeyboardJoystick();
+  }
+});
+
+// 10. Project the TOP EDGE of the half-pulled-out 3D cartridge to 2D so the editable card sits
+// cleanly DIRECTLY ABOVE the cartridge with ZERO overlap!
+const projVec = new THREE.Vector3();
+function updateCartCardPosition() {
+  const pulled = cabinet.pulledCart;
+  if (!pulled) return;
+
+  // Cartridge hovers higher above the rack; anchor enlarged card cleanly right above its top edge!
+  projVec.copy(pulled.group.position);
+  projVec.y += 0.62;
+  projVec.project(camera);
+
+  const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+
+  // Keep enlarged card cleanly below top header and directly above the higher floating cartridge
+  const clampedX = THREE.MathUtils.clamp(sx, 165, window.innerWidth - 165);
+  const clampedY = THREE.MathUtils.clamp(sy, 368, window.innerHeight - 140);
+
+  cartCard.style.left = `${clampedX}px`;
+  cartCard.style.top = `${clampedY}px`;
+}
+
+// Project the 3D top edge of the upright vinyl turntable to 2D so #vinyl-switcher ALWAYS floats right above it!
+const vinylProjVec = new THREE.Vector3();
+function updateVinylSwitcherPosition() {
+  if (!vinyl.isPopped) return;
+  vinylProjVec.copy(vinyl.root.position);
+  vinylProjVec.y += 1.26; // right above the top edge of the upright turntable box
+  vinylProjVec.project(camera);
+
+  const sx = (vinylProjVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-vinylProjVec.y * 0.5 + 0.5) * window.innerHeight;
+
+  const clampedX = THREE.MathUtils.clamp(sx, 145, window.innerWidth - 145);
+  const clampedY = THREE.MathUtils.clamp(sy, 128, window.innerHeight - 120);
+
+  vinylSwitcher.style.left = `${clampedX}px`;
+  vinylSwitcher.style.top = `${clampedY}px`;
+}
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 11. Main Animation Loop
+const clock = new THREE.Clock();
+let prevCamAzimuth = controls.getAzimuthalAngle();
+let prevCamPolar = controls.getPolarAngle();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const elapsed = clock.elapsedTime;
+
+  // Smooth camera preset glide
+  if (activeCamGoal) {
+    const a = 1 - Math.exp(-6.5 * Math.min(dt, 0.033));
+    camera.position.lerp(activeCamGoal.pos, a);
+    controls.target.lerp(activeCamGoal.target, a);
+    if (camera.position.distanceTo(activeCamGoal.pos) < 0.015) {
+      activeCamGoal = null;
+    }
+  }
+
+  controls.update();
+
+  // Feed camera orbit angular velocity into the braided lanyard pendulum so turning gently whips it!
+  const curAz = controls.getAzimuthalAngle();
+  const curPol = controls.getPolarAngle();
+  const dAz = curAz - prevCamAzimuth;
+  const dPol = curPol - prevCamPolar;
+  prevCamAzimuth = curAz;
+  prevCamPolar = curPol;
+  if (Math.abs(dAz) > 0.0001 || Math.abs(dPol) > 0.0001) {
+    retroConsole.addLanyardImpulse(
+      THREE.MathUtils.clamp(-dAz * 14, -2.5, 2.5),
+      THREE.MathUtils.clamp(dPol * 10, -2.0, 2.0),
+      THREE.MathUtils.clamp(-dAz * 18, -3.0, 3.0)
+    );
+  }
+
+  // Smoothly glide the interactive studio raking light across the console & cartridge shells
+  rakingLight.position.lerp(rakingTargetPos, 1 - Math.exp(-5.5 * Math.min(dt, 0.033)));
+
+  // Animate subtle liquid-glass chromatic rim shimmer
+  if (materials.liquidGlassPlinth?.uniforms?.uTime) {
+    materials.liquidGlassPlinth.uniforms.uTime.value = elapsed;
+  }
+
+  retroConsole.update(dt);
+  cabinet.update(dt, elapsed);
+  vinyl.update(dt);
+  screen.update(dt);
+  syncTelemetry();
+  updateCartCardPosition();
+  updateVinylSwitcherPosition();
+
+  renderer.render(scene, camera);
+}
+
+syncHudState();
+animate();

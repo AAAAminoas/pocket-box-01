@@ -1,0 +1,716 @@
+import * as THREE from "three";
+import { sound } from "./sound.js";
+
+// Classic 7 Tetrominoes in our curated retro palette
+const TETROMINOES = [
+  { color: "#002fa7", shape: [[1, 1, 1, 1]] },                         // I - Klein Blue
+  { color: "#f25c19", shape: [[1, 1], [1, 1]] },                       // O - Safety Orange
+  { color: "#d92626", shape: [[0, 1, 0], [1, 1, 1]] },                 // T - Signal Red
+  { color: "#189b5b", shape: [[0, 1, 1], [1, 1, 0]] },                 // S - Arcade Green
+  { color: "#d92626", shape: [[1, 1, 0], [0, 1, 1]] },                 // Z - Signal Red
+  { color: "#002fa7", shape: [[1, 0, 0], [1, 1, 1]] },                 // J - Klein Blue
+  { color: "#f25c19", shape: [[0, 0, 1], [1, 1, 1]] },                 // L - Safety Orange
+];
+
+const COLS = 10;
+const ROWS = 16;
+
+function rotateMatrixCW(m) {
+  const rows = m.length;
+  const cols = m[0].length;
+  const out = Array.from({ length: cols }, () => Array(rows).fill(0));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      out[c][rows - 1 - r] = m[r][c];
+    }
+  }
+  return out;
+}
+
+// Retro pixel LCD screen renderer using x12y12pxMaruMinya + Built-in Playable Tetris!
+export class ConsoleScreen {
+  constructor() {
+    this.width = 512;
+    this.height = 440;
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
+    this.ctx = this.canvas.getContext("2d");
+
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.texture.magFilter = THREE.NearestFilter;
+
+    this.material = new THREE.MeshStandardMaterial({
+      map: this.texture,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: this.texture,
+      emissiveIntensity: 0.08,
+      roughness: 0.45,
+      metalness: 0.05,
+    });
+
+    // 'standby' | 'booting' | 'loaded' | 'tetris_title' | 'tetris_play' | 'tetris_pause' | 'tetris_over'
+    this.state = "standby";
+    this.prevNonTetrisState = "standby";
+    this.bootProgress = 0;
+    this.cartData = null;
+    this.time = 0;
+
+    // Live interactive feedback on cartridge LCD
+    this.cursorX = 0;
+    this.cursorY = 0;
+    this.lastButton = "";
+    this.buttonFlash = 0;
+    this.joystickDir = "CENTER";
+
+    // Built-in Tetris state
+    this.tetris = {
+      board: [],
+      piece: null,
+      nextIdx: 0,
+      score: 0,
+      lines: 0,
+      level: 1,
+      dropTimer: 0,
+      flashTimer: 0,
+    };
+    this.resetTetrisBoard();
+    this.render();
+  }
+
+  get isTetrisActive() {
+    return this.state.startsWith("tetris_");
+  }
+
+  resetTetrisBoard() {
+    this.tetris.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    this.tetris.score = 0;
+    this.tetris.lines = 0;
+    this.tetris.level = 1;
+    this.tetris.dropTimer = 0;
+    this.tetris.flashTimer = 0;
+    this.tetris.nextIdx = Math.floor(Math.random() * TETROMINOES.length);
+    this.tetris.piece = null;
+  }
+
+  // Orange side button: activates Tetris if inactive, OR immediately restarts a fresh game if already active!
+  restartOrActivateTetris() {
+    this.prevNonTetrisState = this.cartData ? "loaded" : "standby";
+    this.material.emissiveIntensity = 0.88;
+    this.startTetrisGame();
+    return true;
+  }
+
+  // Red side button: exits Tetris completely and returns to Standby / Loaded Cartridge!
+  exitTetrisMode() {
+    if (!this.isTetrisActive) return false;
+    this.state = this.cartData ? "loaded" : "standby";
+    this.material.emissiveIntensity = this.cartData ? 0.88 : 0.06;
+    this.resetTetrisBoard();
+    this.render();
+    return true;
+  }
+
+  // Triggered by pressing the horizontal Capsule START button!
+  pressStartButton() {
+    if (!this.isTetrisActive) {
+      // Also allow START to jump directly into playable Tetris!
+      this.prevNonTetrisState = this.state;
+      this.material.emissiveIntensity = 0.88;
+      this.startTetrisGame();
+      return true;
+    }
+    if (this.state === "tetris_title" || this.state === "tetris_over") {
+      this.startTetrisGame();
+    } else if (this.state === "tetris_play") {
+      this.state = "tetris_pause";
+    } else if (this.state === "tetris_pause") {
+      this.state = "tetris_play";
+    }
+    this.render();
+    return true;
+  }
+
+  startTetrisGame() {
+    this.resetTetrisBoard();
+    this.state = "tetris_play";
+    this.spawnPiece();
+    this.render();
+  }
+
+  spawnPiece() {
+    const idx = this.tetris.nextIdx;
+    this.tetris.nextIdx = Math.floor(Math.random() * TETROMINOES.length);
+    const tpl = TETROMINOES[idx];
+    const shape = tpl.shape.map((r) => [...r]);
+    const x = Math.floor((COLS - shape[0].length) / 2);
+    const y = 0;
+
+    this.tetris.piece = { shape, color: tpl.color, x, y };
+    if (this.collides(shape, x, y)) {
+      this.state = "tetris_over";
+      sound.playCartridgeEject();
+    }
+  }
+
+  collides(shape, px, py) {
+    for (let r = 0; r < shape.length; r++) {
+      for (let c = 0; c < shape[r].length; c++) {
+        if (!shape[r][c]) continue;
+        const nx = px + c;
+        const ny = py + r;
+        if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+        if (ny >= 0 && this.tetris.board[ny][nx]) return true;
+      }
+    }
+    return false;
+  }
+
+  movePiece(dx, dy) {
+    if (this.state !== "tetris_play" || !this.tetris.piece) return false;
+    const p = this.tetris.piece;
+    if (!this.collides(p.shape, p.x + dx, p.y + dy)) {
+      p.x += dx;
+      p.y += dy;
+      return true;
+    }
+    if (dy > 0) {
+      this.lockPiece();
+    }
+    return false;
+  }
+
+  rotatePiece() {
+    if (this.state !== "tetris_play" || !this.tetris.piece) return;
+    const p = this.tetris.piece;
+    const rotated = rotateMatrixCW(p.shape);
+    // Wall kicks
+    for (const kick of [0, -1, 1, -2, 2]) {
+      if (!this.collides(rotated, p.x + kick, p.y)) {
+        p.shape = rotated;
+        p.x += kick;
+        return;
+      }
+    }
+  }
+
+  lockPiece() {
+    const p = this.tetris.piece;
+    if (!p) return;
+    for (let r = 0; r < p.shape.length; r++) {
+      for (let c = 0; c < p.shape[r].length; c++) {
+        if (!p.shape[r][c]) continue;
+        const ny = p.y + r;
+        const nx = p.x + c;
+        if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
+          this.tetris.board[ny][nx] = p.color;
+        }
+      }
+    }
+
+    // Check full lines
+    let cleared = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (this.tetris.board[r].every((cell) => cell !== null)) {
+        this.tetris.board.splice(r, 1);
+        this.tetris.board.unshift(Array(COLS).fill(null));
+        cleared++;
+        r++;
+      }
+    }
+
+    if (cleared > 0) {
+      const pts = [0, 100, 300, 500, 800][cleared] || 1000;
+      this.tetris.score += pts * this.tetris.level;
+      this.tetris.lines += cleared;
+      this.tetris.level = 1 + Math.floor(this.tetris.lines / 6);
+      this.tetris.flashTimer = 0.25;
+      sound.playCartridgeInsert();
+    }
+
+    this.spawnPiece();
+  }
+
+  getGhostY() {
+    const p = this.tetris.piece;
+    if (!p) return 0;
+    let gy = p.y;
+    while (!this.collides(p.shape, p.x, gy + 1)) {
+      gy++;
+    }
+    return gy;
+  }
+
+  setStandby() {
+    this.cartData = null;
+    this.bootProgress = 0;
+    if (!this.isTetrisActive) {
+      this.state = "standby";
+      this.material.emissiveIntensity = 0.06;
+    }
+    this.render();
+  }
+
+  startBoot(cartData) {
+    this.state = "booting";
+    this.cartData = cartData;
+    this.bootProgress = 0;
+    this.cursorX = 0;
+    this.cursorY = 0;
+    this.material.emissiveIntensity = 0.72;
+    this.render();
+  }
+
+  updateCartData(cartData) {
+    if (this.cartData && this.cartData.id === cartData.id) {
+      this.cartData = cartData;
+    }
+  }
+
+  triggerButton(label, dx = 0, dy = 0) {
+    this.lastButton = label;
+    this.buttonFlash = 1.0;
+
+    if (this.state === "tetris_play") {
+      if (dx < 0) this.movePiece(-1, 0);
+      else if (dx > 0) this.movePiece(1, 0);
+      else if (dy < 0) this.rotatePiece();
+      else if (dy > 0) this.movePiece(0, 1);
+      return;
+    }
+
+    this.cursorX = Math.max(-4, Math.min(4, this.cursorX + dx));
+    this.cursorY = Math.max(-2, Math.min(2, this.cursorY + dy));
+  }
+
+  setJoystickDir(dirName, nx = 0, ny = 0) {
+    this.joystickDir = dirName;
+    if (this.state === "tetris_play") {
+      if (dirName === "LEFT") this.movePiece(-1, 0);
+      else if (dirName === "RIGHT") this.movePiece(1, 0);
+      else if (dirName === "UP") this.rotatePiece();
+      else if (dirName === "DOWN") this.movePiece(0, 1);
+      return;
+    }
+
+    if (dirName !== "CENTER") {
+      this.cursorX = Math.max(-4, Math.min(4, Math.round(nx * 4)));
+      this.cursorY = Math.max(-2, Math.min(2, Math.round(-ny * 2)));
+    }
+  }
+
+  update(dt) {
+    this.time += dt;
+    if (this.buttonFlash > 0) {
+      this.buttonFlash = Math.max(0, this.buttonFlash - dt * 3.5);
+    }
+    if (this.tetris.flashTimer > 0) {
+      this.tetris.flashTimer = Math.max(0, this.tetris.flashTimer - dt);
+    }
+
+    if (this.state === "booting") {
+      this.bootProgress += dt * 1.15;
+      this.material.emissiveIntensity = 0.55 + Math.min(1, this.bootProgress) * 0.35;
+      if (this.bootProgress >= 1.0) {
+        this.bootProgress = 1.0;
+        this.state = "loaded";
+        this.material.emissiveIntensity = 0.88;
+      }
+    } else if (this.state === "tetris_play") {
+      const interval = Math.max(0.16, 0.72 - (this.tetris.level - 1) * 0.08);
+      this.tetris.dropTimer += dt;
+      if (this.tetris.dropTimer >= interval) {
+        this.tetris.dropTimer = 0;
+        this.movePiece(0, 1);
+      }
+    }
+
+    this.render();
+  }
+
+  render() {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    const font = '"x12y12pxMaruMinya", "ZpixFallback", monospace';
+
+    if (this.isTetrisActive) {
+      this.renderTetris(ctx, W, H, font);
+      this.drawPixelGrid(ctx, W, H, "rgba(0,0,0,0.05)");
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    if (this.state === "standby") {
+      ctx.fillStyle = "#c9c4b2";
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "#aba593";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      this.drawPixelGrid(ctx, W, H, "rgba(0,0,0,0.035)");
+
+      ctx.fillStyle = "rgba(44, 46, 40, 0.38)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `26px ${font}`;
+      ctx.fillText("POCKET-01 SYSTEM", W / 2, H / 2 - 48);
+      ctx.font = `19px ${font}`;
+      ctx.fillText("INSERT CARTRIDGE OR", W / 2, H / 2 + 2);
+      ctx.font = `18px ${font}`;
+      ctx.fillText("PRESS ORANGE SIDE KEY", W / 2, H / 2 + 40);
+
+      this.texture.needsUpdate = true;
+      return;
+    }
+
+    // Lit Cartridge ROM Loader LCD
+    ctx.fillStyle = "#f5efe0";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#002fa7";
+    ctx.fillRect(0, 0, W, 46);
+
+    ctx.fillStyle = "#faf8f3";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = `20px ${font}`;
+    ctx.fillText("PB-01 // ROM LOADER", 18, 24);
+
+    const slotText = this.cartData ? this.cartData.slotCode : "CART-01";
+    ctx.textAlign = "right";
+    ctx.fillText(slotText, W - 18, 24);
+
+    const rawTitle = (this.cartData?.title || "").trim();
+    const projectName = rawTitle.length > 0 ? rawTitle.toUpperCase() : "UNTITLED PROJECT";
+    const rawTag = (this.cartData?.tag || "").trim();
+
+    if (this.state === "booting") {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#16171a";
+      ctx.font = `24px ${font}`;
+      ctx.fillText("READING CARTRIDGE...", W / 2, 142);
+
+      ctx.fillStyle = "#002fa7";
+      ctx.font = `28px ${font}`;
+      ctx.fillText(projectName, W / 2, 194);
+
+      const barW = 360;
+      const barH = 28;
+      const barX = (W - barW) / 2;
+      const barY = 248;
+      ctx.strokeStyle = "#16171a";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(barX, barY, barW, barH);
+
+      const blocks = 14;
+      const filled = Math.floor(this.bootProgress * blocks);
+      const blockW = (barW - 12) / blocks;
+      for (let i = 0; i < filled; i++) {
+        ctx.fillStyle = i % 4 === 3 ? "#d92626" : "#002fa7";
+        ctx.fillRect(barX + 6 + i * blockW + 2, barY + 5, blockW - 5, barH - 10);
+      }
+
+      ctx.fillStyle = "#5c574b";
+      ctx.font = `18px ${font}`;
+      ctx.fillText(`MOUNTING ROM ${Math.round(this.bootProgress * 100)}%`, W / 2, 312);
+    } else {
+      const blink = Math.floor(this.time * 2.4) % 2 === 0;
+
+      ctx.fillStyle = "#d92626";
+      ctx.fillRect(108, 70, 296, 36);
+      ctx.strokeStyle = "#16171a";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(108, 70, 296, 36);
+
+      ctx.fillStyle = "#faf8f3";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `20px ${font}`;
+      ctx.fillText("★ LOAD SUCCESSFUL ★", W / 2, 88);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(28, 126, W - 56, 92);
+      ctx.strokeStyle = "#16171a";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 126, W - 56, 92);
+
+      ctx.fillStyle = "#002fa7";
+      ctx.font = `15px ${font}`;
+      ctx.fillText("PROJECT LOADED", W / 2, 148);
+
+      ctx.fillStyle = "#16171a";
+      const titleSize = projectName.length > 18 ? 22 : 28;
+      ctx.font = `${titleSize}px ${font}`;
+      ctx.fillText(projectName, W / 2, 184);
+
+      ctx.fillStyle = "#5b5548";
+      ctx.font = `15px ${font}`;
+      ctx.fillText(
+        rawTag ? `[ ${rawTag.toUpperCase()} ]` : "CARTRIDGE READY · PRESS CONTROLS",
+        W / 2,
+        242
+      );
+
+      const gridX = 48;
+      const gridY = 272;
+      const gridW = W - 96;
+      const gridH = 114;
+      ctx.fillStyle = "#e8e0cc";
+      ctx.fillRect(gridX, gridY, gridW, gridH);
+      ctx.strokeStyle = "#16171a";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(gridX, gridY, gridW, gridH);
+
+      ctx.fillStyle = "rgba(0, 47, 167, 0.22)";
+      for (let gx = -4; gx <= 4; gx++) {
+        for (let gy = -2; gy <= 2; gy++) {
+          const px = W / 2 + gx * 38;
+          const py = gridY + gridH / 2 + gy * 20;
+          ctx.fillRect(px - 2, py - 2, 4, 4);
+        }
+      }
+
+      const sx = W / 2 + this.cursorX * 38;
+      const sy = gridY + gridH / 2 + this.cursorY * 20;
+      const pulse = this.buttonFlash > 0 ? 5 : 0;
+      ctx.fillStyle = this.buttonFlash > 0 ? "#d92626" : "#002fa7";
+      ctx.fillRect(sx - 9 - pulse / 2, sy - 9 - pulse / 2, 18 + pulse, 18 + pulse);
+      ctx.fillStyle = "#faf8f3";
+      ctx.fillRect(sx - 3, sy - 3, 6, 6);
+
+      ctx.fillStyle = "#16171a";
+      ctx.textAlign = "left";
+      ctx.font = `15px ${font}`;
+      ctx.fillText(`JOY: ${this.joystickDir}`, 28, H - 20);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = blink ? "#002fa7" : "#16171a";
+      ctx.fillText(
+        this.lastButton ? `BTN: ${this.lastButton}` : "STATUS: ONLINE",
+        W - 28,
+        H - 20
+      );
+    }
+
+    this.drawPixelGrid(ctx, W, H, "rgba(0,0,0,0.055)");
+    this.texture.needsUpdate = true;
+  }
+
+  renderTetris(ctx, W, H, font) {
+    // Crisp backlit retro cream LCD background
+    ctx.fillStyle = this.tetris.flashTimer > 0 ? "#fff6d8" : "#f4efe2";
+    ctx.fillRect(0, 0, W, H);
+
+    // Top bar in Safety Orange / Klein Blue
+    ctx.fillStyle = "#16171b";
+    ctx.fillRect(0, 0, W, 42);
+    ctx.fillStyle = "#f25c19";
+    ctx.fillRect(0, 0, 14, 42);
+
+    ctx.fillStyle = "#faf8f2";
+    ctx.font = `20px ${font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("TETRIS-01 // BUILT-IN", 24, 22);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f25c19";
+    ctx.fillText(`LV.${this.tetris.level}`, W - 18, 22);
+
+    // Playfield dimensions (10 x 16 cells, 23px each => 230 x 368)
+    const cell = 23;
+    const boardX = 28;
+    const boardY = 56;
+    const boardW = COLS * cell;
+    const boardH = ROWS * cell;
+
+    // Playfield background & crisp black frame
+    ctx.fillStyle = "#e8e1ce";
+    ctx.fillRect(boardX, boardY, boardW, boardH);
+    ctx.strokeStyle = "#16171b";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(boardX - 2, boardY - 2, boardW + 4, boardH + 4);
+
+    // Subtle inner cell grid dots
+    ctx.fillStyle = "rgba(22, 23, 27, 0.08)";
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        ctx.fillRect(boardX + c * cell + 10, boardY + r * cell + 10, 3, 3);
+      }
+    }
+
+    // Draw locked board blocks
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const col = this.tetris.board[r][c];
+        if (col) {
+          this.drawBlock(ctx, boardX + c * cell, boardY + r * cell, cell, col);
+        }
+      }
+    }
+
+    // Draw ghost piece + active falling piece
+    if (this.tetris.piece && (this.state === "tetris_play" || this.state === "tetris_pause")) {
+      const p = this.tetris.piece;
+      const gy = this.getGhostY();
+      ctx.strokeStyle = "rgba(22, 23, 27, 0.28)";
+      ctx.lineWidth = 2;
+      for (let r = 0; r < p.shape.length; r++) {
+        for (let c = 0; c < p.shape[r].length; c++) {
+          if (p.shape[r][c]) {
+            ctx.strokeRect(
+              boardX + (p.x + c) * cell + 3,
+              boardY + (gy + r) * cell + 3,
+              cell - 6,
+              cell - 6
+            );
+          }
+        }
+      }
+
+      for (let r = 0; r < p.shape.length; r++) {
+        for (let c = 0; c < p.shape[r].length; c++) {
+          if (p.shape[r][c]) {
+            this.drawBlock(
+              ctx,
+              boardX + (p.x + c) * cell,
+              boardY + (p.y + r) * cell,
+              cell,
+              p.color
+            );
+          }
+        }
+      }
+    }
+
+    // Right sidebar: NEXT piece + SCORE + LINES + CONTROLS hint
+    const sideX = boardX + boardW + 24;
+    const sideW = W - sideX - 22;
+
+    // NEXT box
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sideX, boardY, sideW, 114);
+    ctx.strokeStyle = "#16171b";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(sideX, boardY, sideW, 114);
+
+    ctx.fillStyle = "#002fa7";
+    ctx.font = `16px ${font}`;
+    ctx.textAlign = "center";
+    ctx.fillText("NEXT", sideX + sideW / 2, boardY + 20);
+
+    const nextTpl = TETROMINOES[this.tetris.nextIdx];
+    const nCell = 18;
+    const nw = nextTpl.shape[0].length * nCell;
+    const nh = nextTpl.shape.length * nCell;
+    const nx0 = sideX + (sideW - nw) / 2;
+    const ny0 = boardY + 38 + (62 - nh) / 2;
+    for (let r = 0; r < nextTpl.shape.length; r++) {
+      for (let c = 0; c < nextTpl.shape[r].length; c++) {
+        if (nextTpl.shape[r][c]) {
+          this.drawBlock(ctx, nx0 + c * nCell, ny0 + r * nCell, nCell, nextTpl.color);
+        }
+      }
+    }
+
+    // SCORE box
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sideX, boardY + 132, sideW, 74);
+    ctx.strokeStyle = "#16171b";
+    ctx.strokeRect(sideX, boardY + 132, sideW, 74);
+    ctx.fillStyle = "#f25c19";
+    ctx.font = `15px ${font}`;
+    ctx.fillText("SCORE", sideX + sideW / 2, boardY + 152);
+    ctx.fillStyle = "#16171b";
+    ctx.font = `24px ${font}`;
+    ctx.fillText(String(this.tetris.score).padStart(5, "0"), sideX + sideW / 2, boardY + 184);
+
+    // LINES box
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sideX, boardY + 222, sideW, 66);
+    ctx.strokeStyle = "#16171b";
+    ctx.strokeRect(sideX, boardY + 222, sideW, 66);
+    ctx.fillStyle = "#189b5b";
+    ctx.font = `15px ${font}`;
+    ctx.fillText("LINES", sideX + sideW / 2, boardY + 242);
+    ctx.fillStyle = "#16171b";
+    ctx.font = `22px ${font}`;
+    ctx.fillText(String(this.tetris.lines), sideX + sideW / 2, boardY + 269);
+
+    // Controls legend
+    ctx.fillStyle = "#5a5448";
+    ctx.font = `13px ${font}`;
+    ctx.fillText("R ROTATE 90°", sideX + sideW / 2, boardY + 318);
+    ctx.fillText("◄ ► MOVE", sideX + sideW / 2, boardY + 338);
+    ctx.fillText("▼ DROP", sideX + sideW / 2, boardY + 358);
+
+    // Overlay banners for TITLE / PAUSE / GAME OVER
+    const blink = Math.floor(this.time * 2.5) % 2 === 0;
+    if (this.state === "tetris_title") {
+      ctx.fillStyle = "rgba(244, 239, 226, 0.94)";
+      ctx.fillRect(boardX + 10, boardY + 96, boardW - 20, 168);
+      ctx.strokeStyle = "#16171b";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(boardX + 10, boardY + 96, boardW - 20, 168);
+
+      ctx.fillStyle = "#002fa7";
+      ctx.font = `28px ${font}`;
+      ctx.fillText("BLOCK-01", boardX + boardW / 2, boardY + 138);
+      ctx.fillStyle = "#f25c19";
+      ctx.font = `18px ${font}`;
+      ctx.fillText("TETRIS MODE", boardX + boardW / 2, boardY + 172);
+
+      if (blink) {
+        ctx.fillStyle = "#d92626";
+        ctx.font = `16px ${font}`;
+        ctx.fillText("PRESS START", boardX + boardW / 2, boardY + 218);
+        ctx.fillStyle = "#16171b";
+        ctx.font = `13px ${font}`;
+        ctx.fillText("CAPSULE KEY", boardX + boardW / 2, boardY + 242);
+      }
+    } else if (this.state === "tetris_pause") {
+      ctx.fillStyle = "rgba(22, 23, 27, 0.85)";
+      ctx.fillRect(boardX + 20, boardY + 140, boardW - 40, 82);
+      ctx.fillStyle = "#faf8f2";
+      ctx.font = `24px ${font}`;
+      ctx.fillText("PAUSED", boardX + boardW / 2, boardY + 172);
+      ctx.font = `14px ${font}`;
+      ctx.fillStyle = "#f25c19";
+      ctx.fillText("START TO RESUME", boardX + boardW / 2, boardY + 202);
+    } else if (this.state === "tetris_over") {
+      ctx.fillStyle = "rgba(22, 23, 27, 0.9)";
+      ctx.fillRect(boardX + 14, boardY + 126, boardW - 28, 110);
+      ctx.fillStyle = "#d92626";
+      ctx.font = `24px ${font}`;
+      ctx.fillText("GAME OVER", boardX + boardW / 2, boardY + 162);
+      ctx.fillStyle = "#faf8f2";
+      ctx.font = `15px ${font}`;
+      ctx.fillText(`SCORE ${this.tetris.score}`, boardX + boardW / 2, boardY + 194);
+      if (blink) {
+        ctx.fillStyle = "#f25c19";
+        ctx.font = `14px ${font}`;
+        ctx.fillText("PRESS START", boardX + boardW / 2, boardY + 220);
+      }
+    }
+  }
+
+  drawBlock(ctx, x, y, size, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+    ctx.strokeStyle = "#16171b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+    // Crisp retro inner pixel highlight
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(x + 4, y + 4, size - 10, 4);
+  }
+
+  drawPixelGrid(ctx, W, H, color) {
+    ctx.fillStyle = color;
+    for (let y = 0; y < H; y += 4) {
+      ctx.fillRect(0, y, W, 1);
+    }
+  }
+}

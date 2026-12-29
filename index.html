@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POCKET-01 // Retro 3D Handheld Showcase</title>
+  <link rel="stylesheet" href="https://fontsapi.zeoseven.com/996/main/result.css" referrerpolicy="no-referrer" crossorigin="anonymous" />
+  <style>
+    @font-face {
+      font-family: "x12y12pxMaruMinya";
+      src: url("./fonts/x12y12pxMaruMinya.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+      ascent-override: 88%;
+      descent-override: 12%;
+      line-gap-override: 0%;
+    }
+    @font-face {
+      font-family: "ZpixFallback";
+      src: url("./fonts/cjk-pixel-fallback.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+      size-adjust: 94%;
+      ascent-override: 88%;
+      descent-override: 12%;
+      line-gap-override: 0%;
+    }
+    @font-face {
+      font-family: "SwissBoldSans";
+      src: url("./fonts/SwissBoldSans.ttf") format("truetype");
+      font-weight: 900;
+      font-style: normal;
+      font-display: swap;
+    }
+  </style>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <!-- LAYER 1: Retro Swiss/Japanese Editorial Poster Backdrop (visible behind transparent 3D canvas) -->
+  <div class="poster-bg" aria-hidden="true">
+    <div class="poster-grid"></div>
+    <div class="poster-halftone"></div>
+    <div class="poster-klein-band"></div>
+    <div class="poster-red-bar"></div>
+
+    <!-- Giant Bold-Stroke Retro Pixel Display Watermark -->
+    <div class="poster-hero-type">
+      <div class="hero-kicker">SERIES 0996 // INDUSTRIAL ARCHIVE</div>
+      <div class="hero-word hero-word-solid">POCKET</div>
+      <div class="hero-word hero-word-outline">BOX-01</div>
+    </div>
+
+    <!-- Vertical Editorial Spec Strip on Far Left -->
+    <div class="poster-vertical-rail">
+      <span>携帯型立体展示機</span>
+      <span class="rail-dot">■</span>
+      <span>ABS-MOLD // MECH-8</span>
+      <span class="rail-dot">■</span>
+      <span>EDITION 1996</span>
+    </div>
+
+    <!-- Technical Blueprint Reticle & Retro Catalog Graphics -->
+    <div class="poster-reticle"></div>
+    <div class="poster-hatch-bar"></div>
+    <div class="poster-spec-block">
+      <div class="spec-row"><span>CPU</span><b>4.19 MHz</b></div>
+      <div class="spec-row"><span>LCD</span><b>DOT MATRIX</b></div>
+      <div class="spec-row"><span>SHELL</span><b>EDM-ABS</b></div>
+      <div class="spec-row"><span>DRIVE</span><b>33⅓ RPM</b></div>
+      <div class="poster-palette-bar" aria-hidden="true">
+        <i style="background:#002fa7"></i>
+        <i style="background:#d92626"></i>
+        <i style="background:#f25c19"></i>
+        <i style="background:#eb5e95"></i>
+        <i style="background:#189b5b"></i>
+      </div>
+    </div>
+    <div class="poster-stamp-circle">
+      <span>PB-01</span>
+      <small>1996</small>
+    </div>
+
+    <!-- Print Registration Crosshairs -->
+    <span class="reg-mark reg-tl">+</span>
+    <span class="reg-mark reg-tr">+</span>
+    <span class="reg-mark reg-bl">+</span>
+    <span class="reg-mark reg-br">+</span>
+  </div>
+
+  <!-- LAYER 2: Transparent Interactive 3D WebGL Canvas -->
+  <div id="canvas-wrap"></div>
+
+  <!-- LAYER 3: Top Kinetic Marquee Strip -->
+  <div class="marquee-bar" aria-hidden="true">
+    <div class="marquee-track">
+      <span>★ MODEL PB-01 RETRO HANDHELD ARCHIVE</span>
+      <span>● LEFT 4-KEY: UNIFIED Q-BOUNCE</span>
+      <span>◆ RIGHT STICK: 8-WAY MECH DETENT</span>
+      <span>▲ CLICK 3D RACK TO PULL, EDIT &amp; LOAD CARTRIDGE</span>
+      <span>★ MODEL PB-01 RETRO HANDHELD ARCHIVE</span>
+      <span>● LEFT 4-KEY: UNIFIED Q-BOUNCE</span>
+      <span>◆ RIGHT STICK: 8-WAY MECH DETENT</span>
+      <span>▲ CLICK 3D RACK TO PULL, EDIT &amp; LOAD CARTRIDGE</span>
+    </div>
+  </div>
+
+  <!-- Top Editorial Masthead Bar -->
+  <header class="hud-header">
+    <div class="masthead-left">
+      <div class="brand-stamp">
+        <span class="stamp-red">PB-01</span>
+        <span class="stamp-title">POCKET-BOX ARCHIVE</span>
+      </div>
+      <div class="cam-switcher" role="group" aria-label="Camera Views">
+        <button class="cam-btn active" data-cam="studio">01 STUDIO</button>
+        <button class="cam-btn" data-cam="console">02 CONSOLE</button>
+        <button class="cam-btn" data-cam="rack">03 RACK</button>
+      </div>
+    </div>
+
+    <div class="masthead-right">
+      <div class="hud-status" id="hud-status">
+        <span class="status-led" id="status-led"></span>
+        <span id="status-text">STANDBY · NO CARTRIDGE</span>
+      </div>
+      <button class="sound-toggle" id="btn-sound-toggle" title="Toggle Sound">
+        SFX: ON
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Editable Cartridge Spec Sheet (anchored above pulled-out 3D cartridge) -->
+  <aside class="cart-card hidden" id="cart-card" aria-label="Cartridge Editor">
+    <div class="cart-card-header">
+      <span class="cart-slot-badge" id="cart-slot-badge">CART-01</span>
+      <span class="cart-edit-hint">ROM LABEL // EDIT</span>
+      <button class="cart-close-btn" id="btn-return-cart" title="Return to rack">✕</button>
+    </div>
+
+    <div class="cart-card-body">
+      <label class="field-group">
+        <span class="field-label">01 / PROJECT NAME</span>
+        <input
+          type="text"
+          id="cart-title-input"
+          class="field-input"
+          maxlength="28"
+          placeholder="留空可编辑 / ENTER PROJECT..."
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="field-group">
+        <span class="field-label">02 / TAG OR YEAR</span>
+        <input
+          type="text"
+          id="cart-tag-input"
+          class="field-input field-input-sm"
+          maxlength="24"
+          placeholder="留空可编辑 / CATEGORY..."
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="field-group">
+        <span class="field-label">03 / NOTES</span>
+        <textarea
+          id="cart-desc-input"
+          class="field-textarea"
+          rows="2"
+          maxlength="140"
+          placeholder="留空可自由编辑卡带内容..."
+        ></textarea>
+      </label>
+
+      <div class="cart-barcode" aria-hidden="true">
+        <div class="barcode-bars"></div>
+        <span class="barcode-num">ROM-0996-PB</span>
+      </div>
+    </div>
+
+    <div class="cart-card-actions">
+      <button class="btn-primary" id="btn-insert-cart">
+        <span>▼</span> INSERT PACK
+      </button>
+      <button class="btn-secondary" id="btn-putback-cart">
+        RETURN
+      </button>
+    </div>
+    <div class="cart-card-pointer"></div>
+  </aside>
+
+  <!-- Vinyl Record Switcher Pill (appears when clicking the 3D vinyl turntable) -->
+  <div class="vinyl-switcher hidden" id="vinyl-switcher">
+    <button class="vinyl-nav-btn" id="btn-vinyl-prev" title="Previous Record">◀</button>
+    <span class="vinyl-name" id="vinyl-name">01 · KLEIN GROOVE</span>
+    <button class="vinyl-nav-btn" id="btn-vinyl-next" title="Next Record">▶</button>
+    <button class="vinyl-drop-btn" id="btn-vinyl-drop" title="Drop onto platter">▼ PLAY</button>
+  </div>
+
+  <!-- Eject Pill (appears when a cartridge is inserted in the console) -->
+  <div class="eject-bar hidden" id="eject-bar">
+    <span class="eject-dot"></span>
+    <span class="eject-label" id="eject-label">LOADED: UNTITLED</span>
+    <button class="btn-eject" id="btn-eject-cart">▲ EJECT</button>
+  </div>
+
+  <!-- Bottom Editorial Dock: Live Hardware Telemetry + Quick Rack Selector -->
+  <footer class="hud-dock">
+    <!-- Bottom-left: Live 4-Key + 8-Way Mech Telemetry (bottom-right is dedicated to the 3D 9-cartridge rack!) -->
+    <div class="dock-panel telemetry-panel">
+      <div class="tele-block">
+        <span class="tele-title">Q-PAD [WASD]</span>
+        <div class="mini-dpad">
+          <span class="mini-key" id="tele-UP">W</span>
+          <div class="mini-dpad-mid">
+            <span class="mini-key" id="tele-LEFT">A</span>
+            <span class="mini-key" id="tele-RIGHT">D</span>
+          </div>
+          <span class="mini-key" id="tele-DOWN">S</span>
+        </div>
+      </div>
+
+      <div class="tele-divider"></div>
+
+      <div class="tele-block">
+        <span class="tele-title">MECH-8 [↑↓←→]</span>
+        <div class="mini-stick-readout">
+          <span class="stick-badge" id="tele-joy">CENTER</span>
+          <span class="stick-sub">DRAG / ARROWS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Quick Rack Strip tucked cleanly on left-bottom next to telemetry -->
+    <div class="dock-panel rack-panel" style="display:none;">
+      <div class="slot-pills" id="slot-pills"></div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

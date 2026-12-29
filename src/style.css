@@ -1,0 +1,961 @@
+:root {
+  --beige: #efe7d4;
+  --beige-deep: #dfd4bc;
+  --klein: #002fa7;
+  --klein-dark: #002178;
+  --red: #d92b2b;
+  --red-dark: #b31e1e;
+  --black: #141518;
+  --white: #faf8f2;
+  --font-pixel: "x12y12pxMaruMinya", "ZpixFallback", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--beige);
+  font-family: var(--font-pixel);
+  color: var(--black);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  user-select: none;
+}
+
+/* =========================================================
+   LAYER 1: RETRO JAPANESE / SWISS EDITORIAL POSTER BACKDROP
+   ========================================================= */
+.poster-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(circle at 38% 45%, #f5efe0 0%, #ebe2ce 62%, #dfd4bc 100%);
+}
+
+/* Crisp Swiss architectural grid */
+.poster-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(20, 21, 24, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 21, 24, 0.065) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Subtle halftone retro print dots in top-right quadrant */
+.poster-halftone {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  width: 42vw;
+  height: 46vh;
+  background-image: radial-gradient(rgba(0, 47, 167, 0.16) 1.4px, transparent 1.4px);
+  background-size: 12px 12px;
+  mask-image: linear-gradient(215deg, rgba(0, 0, 0, 0.9) 0%, transparent 72%);
+  -webkit-mask-image: linear-gradient(215deg, rgba(0, 0, 0, 0.9) 0%, transparent 72%);
+}
+
+/* Bold Klein Blue architectural color-block stripe */
+.poster-klein-band {
+  position: absolute;
+  right: 52px;
+  top: 110px;
+  width: 14px;
+  height: calc(100vh - 230px);
+  background: var(--klein);
+  border: 2px solid var(--black);
+}
+
+/* Signal Red vertical accent bar */
+.poster-red-bar {
+  position: absolute;
+  left: 52px;
+  bottom: 116px;
+  width: 140px;
+  height: 10px;
+  background: var(--red);
+  border: 2px solid var(--black);
+}
+
+/* Giant Bold-Stroke Retro Pixel Display Typography behind 3D hardware */
+.poster-hero-type {
+  position: absolute;
+  top: 96px;
+  left: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0.92;
+}
+
+.hero-kicker {
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  color: var(--klein);
+  margin-bottom: 4px;
+}
+
+.hero-word {
+  font-size: clamp(64px, 10.5vw, 146px);
+  line-height: 0.88;
+  letter-spacing: 0.04em;
+}
+
+/* Chunky retro double-stroke bold solid word */
+.hero-word-solid {
+  color: var(--black);
+  -webkit-text-stroke: 3px var(--black);
+  text-shadow: 6px 6px 0 rgba(0, 47, 167, 0.22);
+  opacity: 0.13;
+}
+
+/* Bold Klein Blue outlined display word */
+.hero-word-outline {
+  color: transparent;
+  -webkit-text-stroke: 2.5px rgba(0, 47, 167, 0.28);
+  padding-left: 28px;
+}
+
+/* Vertical editorial rail on far left */
+.poster-vertical-rail {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: rgba(20, 21, 24, 0.56);
+}
+
+.rail-dot {
+  color: var(--red);
+  font-size: 9px;
+}
+
+/* Editorial Blueprint Reticle, Diagonal Hatch Bar, Tech Spec Block & Stamp */
+.poster-reticle {
+  position: absolute;
+  top: 118px;
+  right: 112px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 47, 167, 0.22);
+}
+
+.poster-reticle::before {
+  content: "";
+  position: absolute;
+  inset: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(20, 21, 24, 0.14);
+}
+
+.poster-reticle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  bottom: -16px;
+  width: 1px;
+  background: rgba(0, 47, 167, 0.16);
+}
+
+.poster-hatch-bar {
+  position: absolute;
+  top: 96px;
+  right: 92px;
+  width: 136px;
+  height: 12px;
+  border: 2px solid var(--black);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--klein) 0px,
+    var(--klein) 6px,
+    var(--beige) 6px,
+    var(--beige) 12px
+  );
+  opacity: 0.78;
+}
+
+.poster-spec-block {
+  position: absolute;
+  left: 64px;
+  top: 345px;
+  width: 176px;
+  border-top: 2px solid rgba(20, 21, 24, 0.35);
+  border-bottom: 2px solid rgba(20, 21, 24, 0.35);
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  opacity: 0.72;
+}
+
+.spec-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.spec-row span {
+  color: var(--klein);
+}
+
+.spec-row b {
+  font-weight: 400;
+  color: var(--black);
+}
+
+.poster-palette-bar {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.poster-palette-bar i {
+  display: block;
+  flex: 1;
+  height: 7px;
+  border: 1.5px solid var(--black);
+}
+
+.poster-stamp-circle {
+  position: absolute;
+  left: 72px;
+  top: 472px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2px solid rgba(217, 38, 38, 0.45);
+  color: rgba(217, 38, 38, 0.58);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-12deg);
+  font-size: 14px;
+  line-height: 1.05;
+}
+
+.poster-stamp-circle small {
+  font-size: 11px;
+}
+
+/* Print registration crosshairs */
+.reg-mark {
+  position: absolute;
+  font-size: 18px;
+  color: rgba(20, 21, 24, 0.35);
+  line-height: 1;
+}
+.reg-tl { top: 44px; left: 16px; }
+.reg-tr { top: 44px; right: 16px; }
+.reg-bl { bottom: 16px; left: 16px; }
+.reg-br { bottom: 16px; right: 16px; }
+
+/* =========================================================
+   LAYER 2: TRANSPARENT 3D WEBGL CANVAS
+   ========================================================= */
+#canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 5;
+  cursor: grab;
+}
+
+#canvas-wrap.dragging {
+  cursor: grabbing;
+}
+
+#canvas-wrap.pointer {
+  cursor: pointer;
+}
+
+/* =========================================================
+   LAYER 3: TOP KINETIC MARQUEE TAPE
+   ========================================================= */
+.marquee-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: var(--klein);
+  color: var(--white);
+  border-bottom: 2.5px solid var(--black);
+  z-index: 30;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+@keyframes marqueeScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* =========================================================
+   TOP EDITORIAL MASTHEAD
+   ========================================================= */
+.hud-header {
+  position: fixed;
+  top: 42px;
+  left: 44px;
+  right: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.masthead-left,
+.masthead-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.brand-stamp {
+  display: inline-flex;
+  align-items: stretch;
+  background: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+}
+
+.stamp-red {
+  background: var(--red);
+  color: var(--white);
+  padding: 7px 11px;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  border-right: 2.5px solid var(--black);
+  letter-spacing: 0.06em;
+}
+
+.stamp-title {
+  padding: 7px 14px;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  color: var(--black);
+  letter-spacing: 0.08em;
+}
+
+/* Camera Preset Switcher */
+.cam-switcher {
+  display: inline-flex;
+  background: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+}
+
+.cam-btn {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  background: var(--white);
+  color: var(--black);
+  border: none;
+  border-right: 2px solid var(--black);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: background 0.12s, color 0.12s;
+}
+
+.cam-btn:last-child {
+  border-right: none;
+}
+
+.cam-btn:hover {
+  background: var(--beige-deep);
+}
+
+.cam-btn.active {
+  background: var(--klein);
+  color: var(--white);
+}
+
+.hud-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--black);
+  color: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--klein);
+  padding: 6px 14px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.status-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #5c5c5c;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.status-led.active {
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+}
+
+.sound-toggle {
+  font-family: var(--font-pixel);
+  background: var(--white);
+  color: var(--black);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.sound-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--black);
+}
+
+.sound-toggle.muted {
+  background: var(--beige-deep);
+  color: #6c6454;
+}
+
+/* =========================================================
+   FLOATING EDITABLE CARTRIDGE ROM SPEC SHEET
+   ========================================================= */
+.cart-card {
+  position: fixed;
+  width: 292px;
+  background: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 6px 6px 0 var(--klein);
+  z-index: 35;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+}
+
+.cart-card.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -92%) scale(0.95);
+}
+
+.cart-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--black);
+  color: var(--white);
+  padding: 6px 9px;
+  border-bottom: 2.5px solid var(--black);
+  font-size: 13px;
+}
+
+.cart-slot-badge {
+  background: var(--red);
+  color: var(--white);
+  padding: 2px 7px;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+.cart-edit-hint {
+  flex: 1;
+  font-size: 12px;
+  color: var(--beige);
+  letter-spacing: 0.06em;
+}
+
+.cart-close-btn {
+  background: var(--white);
+  color: var(--black);
+  border: 2px solid var(--white);
+  width: 22px;
+  height: 22px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.cart-close-btn:hover {
+  background: var(--red);
+  color: var(--white);
+  border-color: var(--red);
+}
+
+.cart-card-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--beige);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--klein);
+  letter-spacing: 0.08em;
+}
+
+.field-input,
+.field-textarea {
+  width: 100%;
+  /* Use unified CJK 12px pixel font ONLY inside editable inputs so mixed CN/EN never jumps up & down! */
+  font-family: "ZpixFallback", monospace;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--black);
+  background: var(--white);
+  border: 2px solid var(--black);
+  padding: 5px 8px;
+  outline: none;
+  resize: none;
+  user-select: text;
+}
+
+.field-input:focus,
+.field-textarea:focus {
+  border-color: var(--klein);
+  box-shadow: 3px 3px 0 var(--klein);
+}
+
+.field-input::placeholder,
+.field-textarea::placeholder {
+  color: #9e9684;
+}
+
+.field-input-sm {
+  font-size: 14px;
+  padding: 5px 8px;
+}
+
+.cart-barcode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1.5px dashed rgba(20, 21, 24, 0.28);
+}
+
+.barcode-bars {
+  width: 140px;
+  height: 14px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--black) 0px,
+    var(--black) 2px,
+    transparent 2px,
+    transparent 4px,
+    var(--black) 4px,
+    var(--black) 7px,
+    transparent 7px,
+    transparent 10px,
+    var(--black) 10px,
+    var(--black) 11px,
+    transparent 11px,
+    transparent 15px
+  );
+}
+
+.barcode-num {
+  font-size: 11px;
+  color: #5e584c;
+  letter-spacing: 0.1em;
+}
+
+.cart-card-actions {
+  display: flex;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--white);
+  border-top: 2.5px solid var(--black);
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-eject {
+  font-family: var(--font-pixel);
+  cursor: pointer;
+  border: 2px solid var(--black);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.btn-primary {
+  flex: 1;
+  background: var(--red);
+  color: var(--white);
+  padding: 7px 10px;
+  font-size: 13px;
+  box-shadow: 3px 3px 0 var(--black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-primary:hover {
+  background: var(--red-dark);
+}
+
+.btn-primary:active,
+.btn-secondary:active,
+.btn-eject:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--black);
+}
+
+.btn-secondary {
+  background: var(--beige);
+  color: var(--black);
+  padding: 7px 10px;
+  font-size: 13px;
+  box-shadow: 3px 3px 0 var(--black);
+}
+
+.btn-secondary:hover {
+  background: var(--beige-deep);
+}
+
+.cart-card-pointer {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--white);
+  border-right: 2.5px solid var(--black);
+  border-bottom: 2.5px solid var(--black);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* Vinyl Record Q-Bounce Swap Pill (3D-projected directly above the upright turntable on any screen size!) */
+.vinyl-switcher {
+  position: fixed;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--white);
+  border: 2px solid var(--black);
+  box-shadow: 4px 4px 0 var(--klein);
+  padding: 5px 7px;
+  z-index: 30;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinyl-switcher::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  background: var(--white);
+  border-right: 2px solid var(--black);
+  border-bottom: 2px solid var(--black);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.vinyl-switcher.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -88%) scale(0.95);
+}
+
+.vinyl-nav-btn,
+.vinyl-drop-btn {
+  font-family: var(--font-pixel);
+  border: 1.5px solid var(--black);
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.08s;
+}
+
+.vinyl-nav-btn {
+  width: 24px;
+  height: 24px;
+  background: var(--beige);
+  color: var(--black);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.vinyl-nav-btn:hover {
+  background: var(--klein);
+  color: var(--white);
+}
+
+.vinyl-name {
+  font-size: 12px;
+  color: var(--black);
+  padding: 0 4px;
+  min-width: 118px;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.vinyl-drop-btn {
+  background: var(--red);
+  color: var(--white);
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.vinyl-drop-btn:hover {
+  background: var(--red-dark);
+}
+
+/* =========================================================
+   EJECT BAR
+   ========================================================= */
+.eject-bar {
+  position: fixed;
+  top: 94px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 5px 8px 5px 12px;
+  z-index: 25;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.eject-bar.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+}
+
+.eject-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+  border: 1.5px solid var(--black);
+}
+
+.eject-label {
+  font-size: 14px;
+  color: var(--black);
+  letter-spacing: 0.04em;
+}
+
+.btn-eject {
+  background: var(--klein);
+  color: var(--white);
+  padding: 4px 10px;
+  font-size: 13px;
+  box-shadow: 2px 2px 0 var(--black);
+}
+
+.btn-eject:hover {
+  background: var(--klein-dark);
+}
+
+/* =========================================================
+   BOTTOM EDITORIAL DOCK (TELEMETRY + QUICK RACK SLOTS)
+   ========================================================= */
+.hud-dock {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 16px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.dock-panel {
+  background: var(--white);
+  border: 2.5px solid var(--black);
+  box-shadow: 5px 5px 0 var(--black);
+  padding: 10px 14px;
+  pointer-events: auto;
+}
+
+.telemetry-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tele-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.tele-title {
+  font-size: 12px;
+  color: var(--klein);
+  letter-spacing: 0.08em;
+}
+
+.tele-divider {
+  width: 2px;
+  height: 48px;
+  background: rgba(20, 21, 24, 0.2);
+}
+
+.mini-dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.mini-dpad-mid {
+  display: flex;
+  gap: 18px;
+}
+
+.mini-key {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--black);
+  background: var(--beige);
+  color: var(--black);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.08s, background 0.08s, color 0.08s;
+}
+
+.mini-key.active {
+  background: var(--red);
+  color: var(--white);
+  transform: scale(0.88);
+}
+
+.mini-stick-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 96px;
+}
+
+.stick-badge {
+  background: var(--black);
+  color: var(--white);
+  padding: 4px 10px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  min-width: 88px;
+  text-align: center;
+  border: 2px solid var(--black);
+}
+
+.stick-badge.engaged {
+  background: var(--klein);
+}
+
+.stick-sub {
+  font-size: 11px;
+  color: #6b6456;
+}
+
+.rack-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.slot-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.slot-pill {
+  font-family: var(--font-pixel);
+  width: 34px;
+  height: 30px;
+  background: var(--beige);
+  color: var(--black);
+  border: 2px solid var(--black);
+  box-shadow: 2px 2px 0 var(--black);
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 0.08s, background 0.12s, color 0.12s;
+}
+
+.slot-pill:hover {
+  background: var(--klein);
+  color: var(--white);
+}
+
+.slot-pill:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--black);
+}
+
+.slot-pill.pulled {
+  background: var(--klein);
+  color: var(--white);
+}
+
+.slot-pill.loaded {
+  background: var(--red);
+  color: var(--white);
+}
