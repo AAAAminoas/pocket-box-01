@@ -84,10 +84,10 @@ const isMobileViewport = () => window.innerWidth <= 768;
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   alpha: true,
-  powerPreference: "high-performance",
+  powerPreference: isMobileViewport() ? "default" : "high-performance",
 });
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileViewport() ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -155,7 +155,8 @@ scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(0xfffdf8, 2.25);
 keyLight.position.set(-4.6, 9.0, 6.4);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+const shadowRes = isMobileViewport() ? 1024 : 2048;
+keyLight.shadow.mapSize.set(shadowRes, shadowRes);
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 24;
 keyLight.shadow.camera.left = -7.5;
