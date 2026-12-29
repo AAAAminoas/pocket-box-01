@@ -4,6 +4,7 @@
 class SoundEngine {
   constructor() {
     this.ctx = null;
+    this.out = null;
     this.enabled = true;
   }
 
@@ -13,6 +14,22 @@ class SoundEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+
+      // Master gain + soft limiter so desktop audio is loud, punchy, and distortion-free
+      const master = this.ctx.createGain();
+      const isDesktop = window.innerWidth > 768;
+      master.gain.value = isDesktop ? 2.2 : 1.4;
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -6;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
+
+      master.connect(comp);
+      comp.connect(this.ctx.destination);
+      this.out = master;
     }
     if (this.ctx.state === "suspended") {
       this.ctx.resume();
@@ -43,7 +60,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out);
     osc.start(now);
     osc.stop(now + 0.08);
 
@@ -56,7 +73,7 @@ class SoundEngine {
     popGain.gain.setValueAtTime(0.09, now);
     popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
     pop.connect(popGain);
-    popGain.connect(ctx.destination);
+    popGain.connect(this.out);
     pop.start(now);
     pop.stop(now + 0.04);
   }
@@ -75,7 +92,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out);
     osc.start(now);
     osc.stop(now + 0.05);
   }
@@ -109,7 +126,7 @@ class SoundEngine {
 
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(ctx.destination);
+    nGain.connect(this.out);
     noise.start(now);
 
     // 2. High crisp metallic ping (switch actuator click)
@@ -123,7 +140,7 @@ class SoundEngine {
     clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
 
     clickOsc.connect(clickGain);
-    clickGain.connect(ctx.destination);
+    clickGain.connect(this.out);
     clickOsc.start(now);
     clickOsc.stop(now + 0.016);
   }
@@ -159,7 +176,7 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out);
     src.start(now);
   }
 
@@ -178,7 +195,7 @@ class SoundEngine {
     thudGain.gain.setValueAtTime(0.32, now);
     thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
     thud.connect(thudGain);
-    thudGain.connect(ctx.destination);
+    thudGain.connect(this.out);
     thud.start(now);
     thud.stop(now + 0.11);
 
@@ -196,7 +213,7 @@ class SoundEngine {
       g.gain.linearRampToValueAtTime(0.065, now + n.t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.dur);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(this.out);
       osc.start(now + n.t);
       osc.stop(now + n.t + n.dur + 0.02);
     }
