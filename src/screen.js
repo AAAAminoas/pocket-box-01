@@ -484,12 +484,7 @@ export class ConsoleScreen {
       return true;
     }
 
-    // 3. Webpage URL cartridge (works in both "loaded" and "booting" states!): open the linked webpage directly!
-    if ((this.state === "loaded" || this.state === "booting") && this.cartData && (this.cartData.url || "").trim()) {
-      return this.openLoadedCartridgeUrl();
-    }
-
-    // 4. Built-in game cartridge currently resting at loaded screen (after red-button exit): start its own game
+    // 3. Built-in game cartridge currently resting at loaded screen (after red-button exit): start its own game
     if (this.state === "loaded" && this.cartData?.builtinGame) {
       if (this.cartData.builtinGame === "tetris") this.startTetrisGame();
       else if (this.cartData.builtinGame === "snake") this.startSnakeGame();
@@ -834,14 +829,14 @@ export class ConsoleScreen {
         ctx.fillStyle = "#faf8f3";
         ctx.font = `18px ${font}`;
         ctx.fillText(
-          this.linkOpenFlash > 0 ? "↗ OPENING WEBPAGE..." : "PRESS CAPSULE TO OPEN ↗",
+          this.linkOpenFlash > 0 ? "↗ OPENING WEBPAGE..." : "CLICK SCREEN TO OPEN ↗",
           W / 2,
           boxY + 49
         );
 
         ctx.fillStyle = "#16171a";
         ctx.font = `13px ${font}`;
-        ctx.fillText("ORANGE CAPSULE KEY / ENTER", W / 2, boxY + 94);
+        ctx.fillText("TAP LCD SCREEN TO LAUNCH", W / 2, boxY + 94);
       } else {
         const gridX = 48;
         const gridY = 272;

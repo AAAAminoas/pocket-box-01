@@ -1128,7 +1128,7 @@ function renderMobileDrawerList() {
       urlInp.className = "field-input field-input-sm";
       urlInp.type = "url";
       urlInp.maxLength = 240;
-      urlInp.placeholder = "粘贴网页链接（按胶囊键跳转）...";
+      urlInp.placeholder = "粘贴网页链接（插入后点屏幕跳转）...";
       urlInp.value = cart.data.url || "";
       urlInp.addEventListener("input", () => {
         const newUrl = urlInp.value.trim();
@@ -1237,6 +1237,7 @@ let consoleDragStart = { x: 0, y: 0 };
 let consoleDragLast = { x: 0, y: 0 };
 let consoleDragMoved = false;
 let clickedConsoleBody = false;
+let clickedConsoleScreen = false;
 
 // 3D Vinyl DJ Grab-and-Spin Scrubbing state
 let isHoldingVinyl = false;
@@ -1267,9 +1268,13 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   const hits = raycaster.intersectObjects(interactiveTargets, false);
 
   if (hits.length === 0) {
-    // Check if the user clicked on the 3D game console body itself (for click-to-insert when a cartridge is pulled out!)
+    // Check if the user clicked on the 3D game console body or specifically on its LCD screen!
     const consoleHits = raycaster.intersectObject(retroConsole.bodyGroup, true);
     clickedConsoleBody = consoleHits.length > 0;
+    clickedConsoleScreen =
+      retroConsole.screenMeshes
+        ? raycaster.intersectObjects(retroConsole.screenMeshes, false).length > 0
+        : false;
     isDraggingConsole = true;
     consoleDragStart = { x: e.clientX, y: e.clientY };
     consoleDragLast = { x: e.clientX, y: e.clientY };
@@ -1454,12 +1459,12 @@ window.addEventListener("pointerup", () => {
         cabinet.insertCartridge(cabinet.pulledCart);
         syncHudState();
       } else if (
-        clickedConsoleBody &&
+        clickedConsoleScreen &&
         (screen.state === "loaded" || screen.state === "booting") &&
         screen.cartData &&
         (screen.cartData.url || "").trim()
       ) {
-        // Clean click on the 3D console body/screen when a webpage URL cartridge is inserted -> open webpage!
+        // ONLY clicking the LCD screen opens the webpage URL cartridge!
         screen.openLoadedCartridgeUrl();
       } else if (!isMobileViewport() && clickedConsoleBody && screen.state === "tetris_play") {
         // Desktop-only convenience tap; disabled on mobile to prevent accidental block rotations!
@@ -1479,6 +1484,7 @@ window.addEventListener("pointerup", () => {
     }
     isDraggingConsole = false;
     clickedConsoleBody = false;
+    clickedConsoleScreen = false;
     consoleDragMoved = false;
     wrap.classList.remove("dragging");
   }

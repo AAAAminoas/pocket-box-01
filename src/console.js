@@ -428,6 +428,7 @@ export class RetroConsole {
     const glassMesh = new THREE.Mesh(new THREE.PlaneGeometry(lcdW + 0.04, lcdH + 0.04), screenGlass);
     glassMesh.position.set(0.06, screenY + 0.04, 0.412);
     this.bodyGroup.add(glassMesh);
+    this.screenMeshes = [glassMesh, lcdMesh];
 
     // 5. Restored 5-color Braun/Risograph precision accent strips along bottom bezel lip!
     const { orangePOM, greenPOM, pinkPOM } = this.materials;
