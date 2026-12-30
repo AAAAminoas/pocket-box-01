@@ -212,31 +212,29 @@ cabinet.addCartridgesToScene(scene);
 const vinyl = new VinylTurntable(materials);
 scene.add(vinyl.root);
 
-// Compute responsive mobile camera framing so the console fills ~92% of phone width
-// AND smoothly zooms into a much larger LCD screen while playing Tetris/Snake on mobile!
+// Compute responsive mobile camera framing so the console is large (~88% width)
+// AND shifted cleanly UPWARD above the bottom touch bar so ZERO 3D buttons are ever covered!
 function getMobileCameraGoal(focusGameScreen = false) {
   const aspect = Math.max(0.38, window.innerWidth / Math.max(1, window.innerHeight));
   const fov = 36;
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2));
 
+  // Keep full console cleanly visible (~88% width) with zero side clipping
+  const targetVisibleW = focusGameScreen ? 2.84 : 2.78;
+  const hVis = Math.max(5.0, targetVisibleW / aspect);
+  const z = THREE.MathUtils.clamp((hVis / 2) / tanHalf + 0.25, 8.2, 9.8);
+
   if (focusGameScreen) {
-    // Zoom cleanly onto the upper LCD screen (~2.15 wide) so the game screen is huge & readable above the touch bar!
-    const targetVisibleW = 2.18;
-    const hVis = Math.max(3.6, targetVisibleW / aspect);
-    const z = THREE.MathUtils.clamp((hVis / 2) / tanHalf + 0.35, 6.2, 8.2);
+    // Lower target.y so the entire 3D console shifts UPWARD cleanly above the bottom touch bar!
     return {
-      pos: new THREE.Vector3(0.0, 2.58, z),
-      target: new THREE.Vector3(0.0, 2.38, 0.25),
+      pos: new THREE.Vector3(0.0, 1.82, z),
+      target: new THREE.Vector3(0.0, 1.56, 0.15),
     };
   }
 
-  // Full console hero framing (~92% screen width on portrait phones)
-  const targetVisibleW = 2.74;
-  const hVis = Math.max(4.7, targetVisibleW / aspect);
-  const z = THREE.MathUtils.clamp((hVis / 2) / tanHalf + 0.2, 7.8, 9.6);
   return {
-    pos: new THREE.Vector3(0.0, 2.26, z),
-    target: new THREE.Vector3(0.0, 2.02, 0.15),
+    pos: new THREE.Vector3(0.0, 2.08, z),
+    target: new THREE.Vector3(0.0, 1.86, 0.15),
   };
 }
 
