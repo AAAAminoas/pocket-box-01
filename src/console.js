@@ -912,19 +912,19 @@ export class RetroConsole {
     this.decalTex.needsUpdate = true;
   }
 
-  // Top Left-Side Orange Button: restarts the active cartridge game (or activates Tetris if standby)!
+  // Top Left-Side Orange Button: restarts ONLY the currently inserted game cartridge!
   pressTetrisSwitch() {
-    this.screen.restartOrActivateGame();
-    this.tetrisSwitch.active = true;
+    const restarted = this.screen.restartOrActivateGame();
+    this.tetrisSwitch.active = restarted;
     this.tetrisSwitch.pressPulse = 1.0;
-    this.setPowerLed(true);
+    this.setPowerLed(Boolean(this.screen.cartData));
     sound.playCartridgeInsert();
     this.spring.velRotZ -= 0.65;
     this.addLanyardImpulse(1.5, 0.6, 0.8);
-    return true;
+    return restarted;
   }
 
-  // Bottom Left-Side Signal Red Button: completely exits/ends the active game!
+  // Bottom Left-Side Signal Red Button: completely closes/ends the active game!
   pressTetrisExit() {
     const exited = this.screen.exitGameMode();
     this.tetrisSwitch.active = false;
@@ -936,14 +936,14 @@ export class RetroConsole {
     return exited;
   }
 
-  // Horizontal Capsule START Button: starts/pauses built-in Tetris!
+  // Horizontal Capsule Button: Pause/Resume game, OR open webpage on URL cartridges!
   pressStartCapsule() {
     this.startBtn.pressed = true;
     sound.playRubberButtonPress(3);
     this.spring.velY -= 1.3;
     this.spring.velSquash += 1.1;
     this.screen.pressStartButton();
-    this.setPowerLed(true);
+    this.setPowerLed(Boolean(this.screen.cartData));
   }
 
   releaseStartCapsule() {

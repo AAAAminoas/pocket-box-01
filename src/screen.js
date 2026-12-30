@@ -64,6 +64,8 @@ export class ConsoleScreen {
     this.cartData = null;
     this.time = 0;
     this.loadedBannerTimer = 0;
+    this.autoLaunchPending = false;
+    this.linkOpenFlash = 0;
 
     // Live interactive feedback on generic cartridge LCD
     this.cursorX = 0;
@@ -398,39 +400,43 @@ export class ConsoleScreen {
   }
 
   // =========================================================================
-  // UNIFIED CONSOLE BUTTONS (Orange Restart, Red Exit, Capsule Start/Pause)
+  // STRICT 1-CARTRIDGE-1-PROGRAM BUTTON RULES:
+  // - Side Orange Button: Restart current cartridge's game ONLY (never hijacks other cartridges!)
+  // - Front Orange Capsule: Start / Pause / Resume game, OR open webpage on URL cartridges!
+  // - Side Red Button: Close / End active game cleanly!
   // =========================================================================
   restartOrActivateGame() {
-    const game = this.activeGameType || "tetris";
-    if (game === "snake") {
-      this.startSnakeGame();
-    } else {
+    const game = this.cartData?.builtinGame || null;
+    if (game === "tetris") {
+      this.autoLaunchPending = false;
       this.startTetrisGame();
+      window.dispatchEvent(new Event("console-game-state-changed"));
+      return true;
     }
-    return true;
+    if (game === "snake") {
+      this.autoLaunchPending = false;
+      this.startSnakeGame();
+      window.dispatchEvent(new Event("console-game-state-changed"));
+      return true;
+    }
+    // Non-game cartridge or standby -> do NOT hijack into Tetris!
+    return false;
   }
 
   exitGameMode() {
     if (!this.isGameActive) return false;
+    this.autoLaunchPending = false;
     this.state = this.cartData ? "loaded" : "standby";
     this.material.emissiveIntensity = this.cartData ? 0.88 : 0.06;
     this.resetTetrisBoard();
     this.resetSnakeBoard();
     this.render();
+    window.dispatchEvent(new Event("console-game-state-changed"));
     return true;
   }
 
   pressStartButton() {
-    const game = this.activeGameType;
-    if (!this.isGameActive) {
-      if (game === "snake") {
-        this.startSnakeGame();
-      } else {
-        this.startTetrisGame();
-      }
-      return true;
-    }
-
+    // 1. Active Tetris cartridge: Start / Pause / Resume
     if (this.isTetrisActive) {
       if (this.state === "tetris_title" || this.state === "tetris_over") {
         this.startTetrisGame();
@@ -439,7 +445,12 @@ export class ConsoleScreen {
       } else if (this.state === "tetris_pause") {
         this.state = "tetris_play";
       }
-    } else if (this.isSnakeActive) {
+      this.render();
+      return true;
+    }
+
+    // 2. Active Snake cartridge: Start / Pause / Resume
+    if (this.isSnakeActive) {
       if (this.state === "snake_title" || this.state === "snake_over") {
         this.startSnakeGame();
       } else if (this.state === "snake_play") {
@@ -447,20 +458,36 @@ export class ConsoleScreen {
       } else if (this.state === "snake_pause") {
         this.state = "snake_play";
       }
-    } else if (this.state === "loaded" && this.cartData && (this.cartData.url || "").trim()) {
+      this.render();
+      return true;
+    }
+
+    // 3. Webpage URL cartridge: open the linked webpage directly!
+    if (this.state === "loaded" && this.cartData && (this.cartData.url || "").trim()) {
       const rawUrl = this.cartData.url.trim();
       const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
       this.linkOpenFlash = 1.6;
       sound.playCartridgeInsert();
       window.open(targetUrl, "_blank", "noopener,noreferrer");
+      this.render();
+      return true;
     }
-    this.render();
-    return true;
+
+    // 4. Built-in game cartridge currently resting at loaded screen (after red-button exit): start its own game
+    if (this.state === "loaded" && this.cartData?.builtinGame) {
+      if (this.cartData.builtinGame === "tetris") this.startTetrisGame();
+      else if (this.cartData.builtinGame === "snake") this.startSnakeGame();
+      window.dispatchEvent(new Event("console-game-state-changed"));
+      return true;
+    }
+
+    return false;
   }
 
   setStandby() {
     this.cartData = null;
     this.bootProgress = 0;
+    this.autoLaunchPending = false;
     this.state = "standby";
     this.material.emissiveIntensity = 0.06;
     this.render();
@@ -471,6 +498,7 @@ export class ConsoleScreen {
     this.cartData = cartData;
     this.bootProgress = 0;
     this.loadedBannerTimer = 0;
+    this.autoLaunchPending = Boolean(cartData?.builtinGame);
     this.linkOpenFlash = 0;
     this.cursorX = 0;
     this.cursorY = 0;
@@ -552,10 +580,11 @@ export class ConsoleScreen {
         this.loadedBannerTimer = 0;
         this.material.emissiveIntensity = 0.88;
       }
-    } else if (this.state === "loaded" && this.cartData?.builtinGame) {
-      // Show "★ LOAD SUCCESSFUL ★" for 1.3s, then auto-open the cartridge's built-in game title screen!
+    } else if (this.state === "loaded" && this.autoLaunchPending && this.cartData?.builtinGame) {
+      // Show "★ LOAD SUCCESSFUL ★" for 1.3s once on insert, then auto-open THIS cartridge's game!
       this.loadedBannerTimer += dt;
       if (this.loadedBannerTimer >= 1.3) {
+        this.autoLaunchPending = false;
         if (this.cartData.builtinGame === "tetris") {
           this.resetTetrisBoard();
           this.state = "tetris_title";
