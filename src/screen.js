@@ -436,6 +436,27 @@ export class ConsoleScreen {
     return true;
   }
 
+  openLoadedCartridgeUrl() {
+    if (!this.cartData || !(this.cartData.url || "").trim()) return false;
+    const rawUrl = this.cartData.url.trim();
+    const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    this.linkOpenFlash = 1.6;
+    sound.playCartridgeInsert();
+    const win = window.open(targetUrl, "_blank", "noopener,noreferrer");
+    if (!win) {
+      // Fallback for strict popup blockers (iOS Safari / WeChat)
+      const a = document.createElement("a");
+      a.href = targetUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+    this.render();
+    return true;
+  }
+
   pressStartButton() {
     // 1. Active Tetris cartridge: Start / Pause / Resume
     if (this.isTetrisActive) {
@@ -463,15 +484,9 @@ export class ConsoleScreen {
       return true;
     }
 
-    // 3. Webpage URL cartridge: open the linked webpage directly!
-    if (this.state === "loaded" && this.cartData && (this.cartData.url || "").trim()) {
-      const rawUrl = this.cartData.url.trim();
-      const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-      this.linkOpenFlash = 1.6;
-      sound.playCartridgeInsert();
-      window.open(targetUrl, "_blank", "noopener,noreferrer");
-      this.render();
-      return true;
+    // 3. Webpage URL cartridge (works in both "loaded" and "booting" states!): open the linked webpage directly!
+    if ((this.state === "loaded" || this.state === "booting") && this.cartData && (this.cartData.url || "").trim()) {
+      return this.openLoadedCartridgeUrl();
     }
 
     // 4. Built-in game cartridge currently resting at loaded screen (after red-button exit): start its own game

@@ -1453,6 +1453,14 @@ window.addEventListener("pointerup", () => {
         // Clean click on the 3D console while a cartridge is pulled out -> insert it!
         cabinet.insertCartridge(cabinet.pulledCart);
         syncHudState();
+      } else if (
+        clickedConsoleBody &&
+        (screen.state === "loaded" || screen.state === "booting") &&
+        screen.cartData &&
+        (screen.cartData.url || "").trim()
+      ) {
+        // Clean click on the 3D console body/screen when a webpage URL cartridge is inserted -> open webpage!
+        screen.openLoadedCartridgeUrl();
       } else if (!isMobileViewport() && clickedConsoleBody && screen.state === "tetris_play") {
         // Desktop-only convenience tap; disabled on mobile to prevent accidental block rotations!
         screen.rotatePiece();
