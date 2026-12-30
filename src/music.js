@@ -11,11 +11,12 @@ const STORAGE_KEY = "pocket01_music_account_v2";
 
 const NETEASE_REAL_IP = "116.25.146.177";
 
-// Built-in public NetEase Cloud Music API nodes (zero manual localhost setup needed!)
+// Built-in public NetEase Cloud Music API nodes:
+// Prioritize mainland-China-accessible custom domains FIRST (no VPN/virtual NIC required!),
+// with overseas mirror as parallel fallback!
 const PUBLIC_NETEASE_APIS = [
+  "https://netease-cloud-music-api.fe-mm.com",
   "https://netease-cloud-music-api-psi-three.vercel.app",
-  "https://netease-cloud-music-api-beta-lyart.vercel.app",
-  "https://netease-cloud-music-api-alpha-gilt.vercel.app",
 ];
 
 // Curated starter tracks with distinct musical progressions (so built-in/fallback tracks genuinely play audible music!)
@@ -638,47 +639,52 @@ export class MusicAccountPlayer {
     }
   }
 
-  // --- REAL NETEASE CLOUD MUSIC QR-CODE LOGIN (ZERO MANUAL URL NEEDED!) ---
+  // --- REAL NETEASE CLOUD MUSIC QR-CODE LOGIN (PARALLEL FAST-RACE, WORKS IN MAINLAND CHINA!) ---
   async createNeteaseQrLogin(apiBase = "") {
     const manual = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
-    const candidates = manual
+    // Always prioritize mainland-accessible custom domain; only keep manual if user explicitly passed one
+    const candidates = apiBase
       ? [manual, ...PUBLIC_NETEASE_APIS.filter((u) => u !== manual)]
       : [...PUBLIC_NETEASE_APIS];
 
-    for (const base of candidates) {
-      try {
-        const c1 = new AbortController();
-        const t1 = setTimeout(() => c1.abort(), 5500);
-        const keyRes = await fetch(
-          `${base}/login/qr/key?realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
-          { signal: c1.signal }
-        );
-        clearTimeout(t1);
-        if (!keyRes.ok) continue;
-        const keyJson = await keyRes.json();
-        const key = keyJson?.data?.unikey;
-        if (!key) continue;
+    const tryNode = async (base) => {
+      const c1 = new AbortController();
+      const t1 = setTimeout(() => c1.abort(), 4500);
+      const keyRes = await fetch(
+        `${base}/login/qr/key?realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+        { signal: c1.signal }
+      );
+      clearTimeout(t1);
+      if (!keyRes.ok) throw new Error("key failed");
+      const keyJson = await keyRes.json();
+      const key = keyJson?.data?.unikey;
+      if (!key) throw new Error("empty key");
 
-        const c2 = new AbortController();
-        const t2 = setTimeout(() => c2.abort(), 5500);
-        const qrRes = await fetch(
-          `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
-          { signal: c2.signal }
-        );
-        clearTimeout(t2);
-        if (!qrRes.ok) continue;
-        const qrJson = await qrRes.json();
-        const qrimg = qrJson?.data?.qrimg;
-        if (!qrimg) continue;
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 4500);
+      const qrRes = await fetch(
+        `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+        { signal: c2.signal }
+      );
+      clearTimeout(t2);
+      if (!qrRes.ok) throw new Error("qr failed");
+      const qrJson = await qrRes.json();
+      const qrimg = qrJson?.data?.qrimg;
+      if (!qrimg) throw new Error("empty qrimg");
 
-        this.customApiBase = base;
-        return { ok: true, key, qrimg, apiBase: base };
-      } catch {
-        // try next public node
-      }
+      return { ok: true, key, qrimg, apiBase: base };
+    };
+
+    try {
+      const winner = await Promise.any(candidates.map((base) => tryNode(base)));
+      this.customApiBase = winner.apiBase;
+      return winner;
+    } catch {
+      return {
+        ok: false,
+        error: "当前扫码节点超时，请点击「刷新二维码」重试，或直接粘贴歌单 ID / 导入本地音频",
+      };
     }
-
-    return { ok: false, error: "当前公共扫码节点繁忙，请点击刷新重试，或直接粘贴歌单 ID / 导入本地音频" };
   }
 
   cleanNeteaseCookie(rawCookie = "") {
@@ -931,11 +937,11 @@ export class MusicAccountPlayer {
     endpoints.push(
       {
         kind: "meting",
-        url: `https://api.i-meto.com/meting/api?server=${server}&type=${metingType}&id=${encodeURIComponent(parsed.id)}`,
+        url: `https://api.injahow.cn/meting/?server=${server}&type=${metingType}&id=${encodeURIComponent(parsed.id)}`,
       },
       {
         kind: "meting",
-        url: `https://meting-api.vercel.app/api?server=${server}&type=${metingType}&id=${encodeURIComponent(parsed.id)}`,
+        url: `https://api.i-meto.com/meting/api?server=${server}&type=${metingType}&id=${encodeURIComponent(parsed.id)}`,
       }
     );
 
