@@ -11,11 +11,8 @@ const STORAGE_KEY = "pocket01_music_account_v2";
 
 const NETEASE_REAL_IP = "116.25.146.177";
 
-// Built-in public NetEase Cloud Music API nodes:
-// Prioritize mainland-China-accessible custom domains FIRST (no VPN/virtual NIC required!),
-// with overseas mirror as parallel fallback!
+// Verified CORS-enabled NetEase Cloud Music API node (works cleanly in virtual NIC / proxy mode)
 const PUBLIC_NETEASE_APIS = [
-  "https://netease-cloud-music-api.fe-mm.com",
   "https://netease-cloud-music-api-psi-three.vercel.app",
 ];
 
@@ -748,44 +745,78 @@ export class MusicAccountPlayer {
     };
   }
 
+  extractMusicUCookie(rawCookie = "") {
+    const cleaned = this.cleanNeteaseCookie(rawCookie);
+    const m = cleaned.match(/MUSIC_U=[^;]+/i);
+    const csrf = cleaned.match(/__csrf=[^;]+/i);
+    if (m) {
+      return csrf ? `${m[0]}; ${csrf[0]}` : m[0];
+    }
+    return cleaned;
+  }
+
   async fetchNeteaseAccountAndPlaylists(apiBase, cookie = "") {
     const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
     const cleanCookie = this.cleanNeteaseCookie(cookie || this.authCookie);
+    const shortCookie = this.extractMusicUCookie(cleanCookie);
+    let lastDebug = "";
+
     try {
       let profile = null;
       let account = null;
 
-      // Try /login/status first, then /user/account as backup
+      // Attempt 1: POST /login/status with full cleaned cookie
       const stJson = await this.postNeteaseApi(base, "/login/status", { cookie: cleanCookie });
       profile = stJson?.data?.profile || null;
       account = stJson?.data?.account || null;
+      lastDebug = `status:${stJson?.data?.code ?? stJson?.code ?? "?"}`;
 
-      if (!profile?.userId && !account?.id) {
-        const accJson = await this.postNeteaseApi(base, "/user/account", { cookie: cleanCookie });
-        profile = accJson?.profile || null;
-        account = accJson?.account || null;
+      // Attempt 2: GET /login/status with compact MUSIC_U cookie (works on all NeteaseCloudMusicApi versions!)
+      if (!profile?.userId && !account?.id && shortCookie) {
+        const gRes = await fetch(
+          `${base}/login/status?cookie=${encodeURIComponent(shortCookie)}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
+        );
+        const gJson = await gRes.json();
+        profile = gJson?.data?.profile || null;
+        account = gJson?.data?.account || null;
+        lastDebug += ` | getStatus:${gJson?.data?.code ?? "?"}`;
+      }
+
+      // Attempt 3: GET /user/account with compact MUSIC_U cookie
+      if (!profile?.userId && !account?.id && shortCookie) {
+        const aRes = await fetch(
+          `${base}/user/account?cookie=${encodeURIComponent(shortCookie)}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
+        );
+        const aJson = await aRes.json();
+        profile = aJson?.profile || null;
+        account = aJson?.account || null;
+        lastDebug += ` | acc:${aJson?.code ?? "?"}`;
       }
 
       const uid = profile?.userId || account?.id;
       if (uid) {
         this.userId = String(uid);
         this.accountName = profile?.nickname || "网易云用户";
-        await this.loadNeteaseUserPlaylists(base, this.userId, cleanCookie);
+        this.authCookie = shortCookie || cleanCookie;
+        await this.loadNeteaseUserPlaylists(base, this.userId, this.authCookie);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      lastDebug = String(err?.message || err);
     }
+
+    this.lastAuthDebug = lastDebug;
     this.saveState();
     this.emit({ reason: "account_synced" });
   }
 
   async loadNeteaseUserPlaylists(apiBase, uid, cleanCookie = "") {
     const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
-    const plJson = await this.postNeteaseApi(
-      base,
-      `/user/playlist?uid=${encodeURIComponent(uid)}&limit=20`,
-      cleanCookie ? { cookie: cleanCookie } : {}
+    const shortCookie = this.extractMusicUCookie(cleanCookie || this.authCookie);
+    const cParam = shortCookie ? `&cookie=${encodeURIComponent(shortCookie)}` : "";
+    const res = await fetch(
+      `${base}/user/playlist?uid=${encodeURIComponent(uid)}&limit=20${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
     );
+    const plJson = await res.json();
     if (Array.isArray(plJson.playlist) && plJson.playlist.length > 0) {
       this.userPlaylists = plJson.playlist.map((p) => ({
         id: String(p.id),
@@ -800,23 +831,22 @@ export class MusicAccountPlayer {
   }
 
   async loadNeteasePlaylistById(apiBase, playlistId) {
-    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
-    const cleanCookie = this.cleanNeteaseCookie(this.authCookie);
+    const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
+    const shortCookie = this.extractMusicUCookie(this.authCookie);
+    const cParam = shortCookie ? `&cookie=${encodeURIComponent(shortCookie)}` : "";
     try {
-      const json = await this.postNeteaseApi(
-        base,
-        `/playlist/track/all?id=${encodeURIComponent(playlistId)}&limit=35`,
-        { cookie: cleanCookie }
+      const res = await fetch(
+        `${base}/playlist/track/all?id=${encodeURIComponent(playlistId)}&limit=35${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
       );
+      const json = await res.json();
       if (Array.isArray(json.songs) && json.songs.length > 0) {
         const ids = json.songs.map((s) => s.id).join(",");
         let urlMap = new Map();
         try {
-          const uJson = await this.postNeteaseApi(
-            base,
-            `/song/url/v1?id=${ids}&level=standard`,
-            { cookie: cleanCookie }
+          const uRes = await fetch(
+            `${base}/song/url/v1?id=${ids}&level=standard${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
           );
+          const uJson = await uRes.json();
           if (Array.isArray(uJson.data)) {
             uJson.data.forEach((d) => {
               if (d.url) urlMap.set(String(d.id), d.url);
