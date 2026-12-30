@@ -350,7 +350,7 @@ function generateProceduralCoverCanvas(track, size = 320) {
   ctx.fillStyle = "rgba(18, 19, 23, 0.72)";
   ctx.fillRect(0, size * 0.72, size, size * 0.16);
   ctx.fillStyle = "#faf8f2";
-  ctx.font = 'bold 16px "x12y12pxMaruMinya", "ZpixFallback", monospace';
+  ctx.font = '16px "ZpixFallback", monospace';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText((track.title || "TRACK").slice(0, 14), size * 0.5, size * 0.8);
