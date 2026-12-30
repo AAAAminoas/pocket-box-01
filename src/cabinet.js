@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sound } from "./sound.js";
 
-const STORAGE_KEY = "pocket01_cartridges_v4";
+const STORAGE_KEY = "pocket01_cartridges_v5";
 
 // Curated 15-cartridge distribution focused on 3 signature combos:
 // 1. 米白+克莱茵蓝 (Beige+Blue)  2. 白+橙 (White+Orange)  3. 白+绿 (White+Green)
+// CART-01 = Built-In TETRIS-01 (Cascade Gravity) | CART-02 = Built-In SNAKE-02 (Portal Wrap Walls)
+// CART-03..15 = Blank & Editable for your own projects!
 const DEFAULT_CARTRIDGES = [
-  { id: "cart-1", slotCode: "CART-01", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
-  { id: "cart-2", slotCode: "CART-02", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-3", slotCode: "CART-03", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "" },
+  { id: "cart-1", slotCode: "CART-01", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", builtinGame: "tetris", title: "TETRIS-01", tag: "CASCADE BLOCK", desc: "消除后孤立块自然像素下落" },
+  { id: "cart-2", slotCode: "CART-02", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", builtinGame: "snake", title: "SNAKE-02", tag: "WRAP ARCADE", desc: "撞墙从另一端穿出，仅咬到自身结束" },
+  { id: "cart-3", slotCode: "CART-03", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
   { id: "cart-4", slotCode: "CART-04", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
   { id: "cart-5", slotCode: "CART-05", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
   { id: "cart-6", slotCode: "CART-06", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },

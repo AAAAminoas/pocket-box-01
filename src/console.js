@@ -912,9 +912,9 @@ export class RetroConsole {
     this.decalTex.needsUpdate = true;
   }
 
-  // Top Left-Side Orange Button: activates Tetris or immediately restarts a brand-new game!
+  // Top Left-Side Orange Button: restarts the active cartridge game (or activates Tetris if standby)!
   pressTetrisSwitch() {
-    this.screen.restartOrActivateTetris();
+    this.screen.restartOrActivateGame();
     this.tetrisSwitch.active = true;
     this.tetrisSwitch.pressPulse = 1.0;
     this.setPowerLed(true);
@@ -924,9 +924,9 @@ export class RetroConsole {
     return true;
   }
 
-  // Bottom Left-Side Signal Red Button: completely exits/ends Tetris!
+  // Bottom Left-Side Signal Red Button: completely exits/ends the active game!
   pressTetrisExit() {
-    const exited = this.screen.exitTetrisMode();
+    const exited = this.screen.exitGameMode();
     this.tetrisSwitch.active = false;
     this.tetrisExitBtn.pressPulse = 1.0;
     this.setPowerLed(Boolean(this.screen.cartData));

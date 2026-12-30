@@ -12,8 +12,11 @@ const TETROMINOES = [
   { color: "#f25c19", shape: [[0, 0, 1], [1, 1, 1]] },                 // L - Safety Orange
 ];
 
-const COLS = 10;
-const ROWS = 16;
+const T_COLS = 10;
+const T_ROWS = 16;
+
+const S_COLS = 16;
+const S_ROWS = 14;
 
 function rotateMatrixCW(m) {
   const rows = m.length;
@@ -27,7 +30,8 @@ function rotateMatrixCW(m) {
   return out;
 }
 
-// Retro pixel LCD screen renderer using x12y12pxMaruMinya + Built-in Playable Tetris!
+// Retro pixel LCD screen renderer using x12y12pxMaruMinya
+// Supports: Cartridge ROM Loader, CART-01 Cascade-Gravity Tetris, and CART-02 Wrap-Around Snake!
 export class ConsoleScreen {
   constructor() {
     this.width = 512;
@@ -51,21 +55,24 @@ export class ConsoleScreen {
       metalness: 0.05,
     });
 
-    // 'standby' | 'booting' | 'loaded' | 'tetris_title' | 'tetris_play' | 'tetris_pause' | 'tetris_over'
+    // States:
+    // 'standby' | 'booting' | 'loaded'
+    // 'tetris_title' | 'tetris_play' | 'tetris_settling' | 'tetris_pause' | 'tetris_over'
+    // 'snake_title'  | 'snake_play'  | 'snake_pause'     | 'snake_over'
     this.state = "standby";
-    this.prevNonTetrisState = "standby";
     this.bootProgress = 0;
     this.cartData = null;
     this.time = 0;
+    this.loadedBannerTimer = 0;
 
-    // Live interactive feedback on cartridge LCD
+    // Live interactive feedback on generic cartridge LCD
     this.cursorX = 0;
     this.cursorY = 0;
     this.lastButton = "";
     this.buttonFlash = 0;
     this.joystickDir = "CENTER";
 
-    // Built-in Tetris state
+    // CART-01 Tetris state (with cascade pixel-stepped settling!)
     this.tetris = {
       board: [],
       piece: null,
@@ -74,9 +81,23 @@ export class ConsoleScreen {
       lines: 0,
       level: 1,
       dropTimer: 0,
+      settleTimer: 0,
       flashTimer: 0,
     };
+
+    // CART-02 Snake state (with wall wrap-around!)
+    this.snake = {
+      body: [],
+      dir: { x: 1, y: 0 },
+      nextDir: { x: 1, y: 0 },
+      food: { x: 10, y: 7 },
+      score: 0,
+      best: 0,
+      moveTimer: 0,
+    };
+
     this.resetTetrisBoard();
+    this.resetSnakeBoard();
     this.render();
   }
 
@@ -84,58 +105,39 @@ export class ConsoleScreen {
     return this.state.startsWith("tetris_");
   }
 
+  get isSnakeActive() {
+    return this.state.startsWith("snake_");
+  }
+
+  get isGameActive() {
+    return this.isTetrisActive || this.isSnakeActive;
+  }
+
+  get activeGameType() {
+    if (this.isTetrisActive) return "tetris";
+    if (this.isSnakeActive) return "snake";
+    return this.cartData?.builtinGame || null;
+  }
+
+  // =========================================================================
+  // TETRIS (CART-01) — WITH CASCADE PIXEL-STEPPED FALLING AFTER LINE CLEAR!
+  // =========================================================================
   resetTetrisBoard() {
-    this.tetris.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    this.tetris.board = Array.from({ length: T_ROWS }, () => Array(T_COLS).fill(null));
     this.tetris.score = 0;
     this.tetris.lines = 0;
     this.tetris.level = 1;
     this.tetris.dropTimer = 0;
+    this.tetris.settleTimer = 0;
     this.tetris.flashTimer = 0;
     this.tetris.nextIdx = Math.floor(Math.random() * TETROMINOES.length);
     this.tetris.piece = null;
   }
 
-  // Orange side button: activates Tetris if inactive, OR immediately restarts a fresh game if already active!
-  restartOrActivateTetris() {
-    this.prevNonTetrisState = this.cartData ? "loaded" : "standby";
-    this.material.emissiveIntensity = 0.88;
-    this.startTetrisGame();
-    return true;
-  }
-
-  // Red side button: exits Tetris completely and returns to Standby / Loaded Cartridge!
-  exitTetrisMode() {
-    if (!this.isTetrisActive) return false;
-    this.state = this.cartData ? "loaded" : "standby";
-    this.material.emissiveIntensity = this.cartData ? 0.88 : 0.06;
-    this.resetTetrisBoard();
-    this.render();
-    return true;
-  }
-
-  // Triggered by pressing the horizontal Capsule START button!
-  pressStartButton() {
-    if (!this.isTetrisActive) {
-      // Also allow START to jump directly into playable Tetris!
-      this.prevNonTetrisState = this.state;
-      this.material.emissiveIntensity = 0.88;
-      this.startTetrisGame();
-      return true;
-    }
-    if (this.state === "tetris_title" || this.state === "tetris_over") {
-      this.startTetrisGame();
-    } else if (this.state === "tetris_play") {
-      this.state = "tetris_pause";
-    } else if (this.state === "tetris_pause") {
-      this.state = "tetris_play";
-    }
-    this.render();
-    return true;
-  }
-
   startTetrisGame() {
     this.resetTetrisBoard();
     this.state = "tetris_play";
+    this.material.emissiveIntensity = 0.88;
     this.spawnPiece();
     this.render();
   }
@@ -145,7 +147,7 @@ export class ConsoleScreen {
     this.tetris.nextIdx = Math.floor(Math.random() * TETROMINOES.length);
     const tpl = TETROMINOES[idx];
     const shape = tpl.shape.map((r) => [...r]);
-    const x = Math.floor((COLS - shape[0].length) / 2);
+    const x = Math.floor((T_COLS - shape[0].length) / 2);
     const y = 0;
 
     this.tetris.piece = { shape, color: tpl.color, x, y };
@@ -161,7 +163,7 @@ export class ConsoleScreen {
         if (!shape[r][c]) continue;
         const nx = px + c;
         const ny = py + r;
-        if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+        if (nx < 0 || nx >= T_COLS || ny >= T_ROWS) return true;
         if (ny >= 0 && this.tetris.board[ny][nx]) return true;
       }
     }
@@ -186,7 +188,6 @@ export class ConsoleScreen {
     if (this.state !== "tetris_play" || !this.tetris.piece) return;
     const p = this.tetris.piece;
     const rotated = rotateMatrixCW(p.shape);
-    // Wall kicks
     for (const kick of [0, -1, 1, -2, 2]) {
       if (!this.collides(rotated, p.x + kick, p.y)) {
         p.shape = rotated;
@@ -204,33 +205,97 @@ export class ConsoleScreen {
         if (!p.shape[r][c]) continue;
         const ny = p.y + r;
         const nx = p.x + c;
-        if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS) {
+        if (ny >= 0 && ny < T_ROWS && nx >= 0 && nx < T_COLS) {
           this.tetris.board[ny][nx] = p.color;
         }
       }
     }
+    this.tetris.piece = null;
 
-    // Check full lines
-    let cleared = 0;
-    for (let r = ROWS - 1; r >= 0; r--) {
-      if (this.tetris.board[r].every((cell) => cell !== null)) {
-        this.tetris.board.splice(r, 1);
-        this.tetris.board.unshift(Array(COLS).fill(null));
-        cleared++;
-        r++;
-      }
+    // Check for any completed full lines!
+    const cleared = this.clearFullLinesInPlace();
+    if (cleared > 0) {
+      // Trigger pixel-stepped settling BEFORE spawning the next piece!
+      this.state = "tetris_settling";
+      this.tetris.settleTimer = 0.08;
+      return;
     }
 
+    // No line cleared -> spawn next piece normally (overhangs stay untouched!)
+    this.spawnPiece();
+  }
+
+  // Clear full rows in-place (leaving empty null rows so pixel-stepped gravity visibly drops blocks!)
+  clearFullLinesInPlace() {
+    let cleared = 0;
+    for (let r = T_ROWS - 1; r >= 0; r--) {
+      if (this.tetris.board[r].every((cell) => cell !== null)) {
+        this.tetris.board[r] = Array(T_COLS).fill(null);
+        cleared++;
+      }
+    }
     if (cleared > 0) {
       const pts = [0, 100, 300, 500, 800][cleared] || 1000;
       this.tetris.score += pts * this.tetris.level;
       this.tetris.lines += cleared;
       this.tetris.level = 1 + Math.floor(this.tetris.lines / 6);
-      this.tetris.flashTimer = 0.25;
+      this.tetris.flashTimer = 0.22;
       sound.playCartridgeInsert();
     }
+    return cleared;
+  }
 
-    this.spawnPiece();
+  // One pixel-step of settling after a line clear:
+  // 1) Any completely empty cleared row pulls rows above it down by 1 pixel row
+  // 2) Any isolated block with NO block directly above it AND NO block directly below it falls 1 pixel row
+  // Returns true if anything moved this tick!
+  stepTetrisSettle() {
+    const b = this.tetris.board;
+    let moved = false;
+
+    // Step 1: Close empty cleared rows one pixel row at a time from bottom up
+    for (let r = T_ROWS - 1; r > 0; r--) {
+      const isEmptyRow = b[r].every((cell) => cell === null);
+      if (isEmptyRow) {
+        let hasBlocksAbove = false;
+        for (let k = r - 1; k >= 0; k--) {
+          if (b[k].some((cell) => cell !== null)) {
+            hasBlocksAbove = true;
+            break;
+          }
+        }
+        if (hasBlocksAbove) {
+          for (let k = r; k > 0; k--) {
+            b[k] = [...b[k - 1]];
+          }
+          b[0] = Array(T_COLS).fill(null);
+          moved = true;
+          break; // 1 row per pixel tick so you visually see the crisp pixel-by-pixel drop!
+        }
+      }
+    }
+
+    // Step 2: Isolated-block natural gravity (ONLY blocks with NO block above AND NO block below!)
+    // Snapshot candidates first so each isolated block steps cleanly by 1 row per tick
+    const isolatedDrops = [];
+    for (let r = T_ROWS - 2; r >= 0; r--) {
+      for (let c = 0; c < T_COLS; c++) {
+        if (b[r][c] !== null) {
+          const noAbove = r === 0 || b[r - 1][c] === null;
+          const noBelow = b[r + 1][c] === null;
+          if (noAbove && noBelow) {
+            isolatedDrops.push([r, c]);
+          }
+        }
+      }
+    }
+    for (const [r, c] of isolatedDrops) {
+      b[r + 1][c] = b[r][c];
+      b[r][c] = null;
+      moved = true;
+    }
+
+    return moved;
   }
 
   getGhostY() {
@@ -243,13 +308,143 @@ export class ConsoleScreen {
     return gy;
   }
 
+  // =========================================================================
+  // SNAKE (CART-02) — WRAP-AROUND WALLS (穿墙从另一端出现，不死亡!)
+  // =========================================================================
+  resetSnakeBoard() {
+    const midY = Math.floor(S_ROWS / 2);
+    this.snake.body = [
+      { x: 6, y: midY },
+      { x: 5, y: midY },
+      { x: 4, y: midY },
+      { x: 3, y: midY },
+    ];
+    this.snake.dir = { x: 1, y: 0 };
+    this.snake.nextDir = { x: 1, y: 0 };
+    this.snake.score = 0;
+    this.snake.moveTimer = 0;
+    this.spawnSnakeFood();
+  }
+
+  startSnakeGame() {
+    this.resetSnakeBoard();
+    this.state = "snake_play";
+    this.material.emissiveIntensity = 0.88;
+    this.render();
+  }
+
+  spawnSnakeFood() {
+    const occupied = new Set(this.snake.body.map((seg) => `${seg.x},${seg.y}`));
+    const free = [];
+    for (let y = 0; y < S_ROWS; y++) {
+      for (let x = 0; x < S_COLS; x++) {
+        if (!occupied.has(`${x},${y}`)) free.push({ x, y });
+      }
+    }
+    if (free.length === 0) {
+      this.state = "snake_over";
+      return;
+    }
+    this.snake.food = free[Math.floor(Math.random() * free.length)];
+  }
+
+  setSnakeDirection(dx, dy) {
+    if (this.state !== "snake_play") return;
+    // Prevent 180° instant self-reversal
+    if (this.snake.dir.x + dx === 0 && this.snake.dir.y + dy === 0) return;
+    this.snake.nextDir = { x: dx, y: dy };
+  }
+
+  stepSnake() {
+    const s = this.snake;
+    s.dir = { ...s.nextDir };
+    const head = s.body[0];
+
+    // Wrap-around wall rule: touching any wall exits cleanly on the opposite side!
+    const nx = (head.x + s.dir.x + S_COLS) % S_COLS;
+    const ny = (head.y + s.dir.y + S_ROWS) % S_ROWS;
+
+    const willEat = nx === s.food.x && ny === s.food.y;
+    const checkLen = willEat ? s.body.length : s.body.length - 1;
+    for (let i = 0; i < checkLen; i++) {
+      if (s.body[i].x === nx && s.body[i].y === ny) {
+        this.state = "snake_over";
+        sound.playCartridgeEject();
+        return;
+      }
+    }
+
+    s.body.unshift({ x: nx, y: ny });
+    if (willEat) {
+      s.score += 10;
+      if (s.score > s.best) s.best = s.score;
+      sound.playRubberButtonPress(3);
+      this.spawnSnakeFood();
+    } else {
+      s.body.pop();
+    }
+  }
+
+  // =========================================================================
+  // UNIFIED CONSOLE BUTTONS (Orange Restart, Red Exit, Capsule Start/Pause)
+  // =========================================================================
+  restartOrActivateGame() {
+    const game = this.activeGameType || "tetris";
+    if (game === "snake") {
+      this.startSnakeGame();
+    } else {
+      this.startTetrisGame();
+    }
+    return true;
+  }
+
+  exitGameMode() {
+    if (!this.isGameActive) return false;
+    this.state = this.cartData ? "loaded" : "standby";
+    this.material.emissiveIntensity = this.cartData ? 0.88 : 0.06;
+    this.resetTetrisBoard();
+    this.resetSnakeBoard();
+    this.render();
+    return true;
+  }
+
+  pressStartButton() {
+    const game = this.activeGameType;
+    if (!this.isGameActive) {
+      if (game === "snake") {
+        this.startSnakeGame();
+      } else {
+        this.startTetrisGame();
+      }
+      return true;
+    }
+
+    if (this.isTetrisActive) {
+      if (this.state === "tetris_title" || this.state === "tetris_over") {
+        this.startTetrisGame();
+      } else if (this.state === "tetris_play") {
+        this.state = "tetris_pause";
+      } else if (this.state === "tetris_pause") {
+        this.state = "tetris_play";
+      }
+    } else if (this.isSnakeActive) {
+      if (this.state === "snake_title" || this.state === "snake_over") {
+        this.startSnakeGame();
+      } else if (this.state === "snake_play") {
+        this.state = "snake_pause";
+      } else if (this.state === "snake_pause") {
+        this.state = "snake_play";
+      }
+    }
+    this.render();
+    return true;
+  }
+
   setStandby() {
     this.cartData = null;
     this.bootProgress = 0;
-    if (!this.isTetrisActive) {
-      this.state = "standby";
-      this.material.emissiveIntensity = 0.06;
-    }
+    this.state = "standby";
+    this.material.emissiveIntensity = 0.06;
     this.render();
   }
 
@@ -257,6 +452,7 @@ export class ConsoleScreen {
     this.state = "booting";
     this.cartData = cartData;
     this.bootProgress = 0;
+    this.loadedBannerTimer = 0;
     this.cursorX = 0;
     this.cursorY = 0;
     this.material.emissiveIntensity = 0.72;
@@ -281,6 +477,13 @@ export class ConsoleScreen {
       return;
     }
 
+    if (this.state === "snake_play") {
+      if (dx !== 0 || dy !== 0) {
+        this.setSnakeDirection(dx, dy);
+      }
+      return;
+    }
+
     this.cursorX = Math.max(-4, Math.min(4, this.cursorX + dx));
     this.cursorY = Math.max(-2, Math.min(2, this.cursorY + dy));
   }
@@ -292,6 +495,14 @@ export class ConsoleScreen {
       else if (dirName === "RIGHT") this.movePiece(1, 0);
       else if (dirName === "UP") this.rotatePiece();
       else if (dirName === "DOWN") this.movePiece(0, 1);
+      return;
+    }
+
+    if (this.state === "snake_play") {
+      if (dirName === "LEFT") this.setSnakeDirection(-1, 0);
+      else if (dirName === "RIGHT") this.setSnakeDirection(1, 0);
+      else if (dirName === "UP") this.setSnakeDirection(0, -1);
+      else if (dirName === "DOWN") this.setSnakeDirection(0, 1);
       return;
     }
 
@@ -316,7 +527,21 @@ export class ConsoleScreen {
       if (this.bootProgress >= 1.0) {
         this.bootProgress = 1.0;
         this.state = "loaded";
+        this.loadedBannerTimer = 0;
         this.material.emissiveIntensity = 0.88;
+      }
+    } else if (this.state === "loaded" && this.cartData?.builtinGame) {
+      // Show "★ LOAD SUCCESSFUL ★" for 1.3s, then auto-open the cartridge's built-in game title screen!
+      this.loadedBannerTimer += dt;
+      if (this.loadedBannerTimer >= 1.3) {
+        if (this.cartData.builtinGame === "tetris") {
+          this.resetTetrisBoard();
+          this.state = "tetris_title";
+        } else if (this.cartData.builtinGame === "snake") {
+          this.resetSnakeBoard();
+          this.state = "snake_title";
+        }
+        window.dispatchEvent(new Event("console-game-state-changed"));
       }
     } else if (this.state === "tetris_play") {
       const interval = Math.max(0.16, 0.72 - (this.tetris.level - 1) * 0.08);
@@ -324,6 +549,33 @@ export class ConsoleScreen {
       if (this.tetris.dropTimer >= interval) {
         this.tetris.dropTimer = 0;
         this.movePiece(0, 1);
+      }
+    } else if (this.state === "tetris_settling") {
+      // Crisp pixel-by-pixel settling animation before releasing the next piece!
+      this.tetris.settleTimer -= dt;
+      if (this.tetris.settleTimer <= 0) {
+        const moved = this.stepTetrisSettle();
+        if (moved) {
+          this.tetris.settleTimer = 0.09; // discrete pixel-step interval
+          sound.playMechanicalDetent(true);
+        } else {
+          // Settling finished! Check if falling blocks formed another full row (cascade combo!)
+          const cascadeCleared = this.clearFullLinesInPlace();
+          if (cascadeCleared > 0) {
+            this.tetris.settleTimer = 0.14;
+          } else {
+            // All blocks have settled -> now spawn the next piece!
+            this.state = "tetris_play";
+            this.spawnPiece();
+          }
+        }
+      }
+    } else if (this.state === "snake_play") {
+      const speed = Math.max(0.085, 0.185 - Math.floor(this.snake.score / 50) * 0.015);
+      this.snake.moveTimer += dt;
+      if (this.snake.moveTimer >= speed) {
+        this.snake.moveTimer = 0;
+        this.stepSnake();
       }
     }
 
@@ -343,6 +595,13 @@ export class ConsoleScreen {
       return;
     }
 
+    if (this.isSnakeActive) {
+      this.renderSnake(ctx, W, H, font);
+      this.drawPixelGrid(ctx, W, H, "rgba(0,0,0,0.05)");
+      this.texture.needsUpdate = true;
+      return;
+    }
+
     if (this.state === "standby") {
       ctx.fillStyle = "#c9c4b2";
       ctx.fillRect(0, 0, W, H);
@@ -351,15 +610,16 @@ export class ConsoleScreen {
       ctx.strokeRect(4, 4, W - 8, H - 8);
       this.drawPixelGrid(ctx, W, H, "rgba(0,0,0,0.035)");
 
-      ctx.fillStyle = "rgba(44, 46, 40, 0.38)";
+      ctx.fillStyle = "rgba(44, 46, 40, 0.42)";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = `26px ${font}`;
-      ctx.fillText("POCKET-01 SYSTEM", W / 2, H / 2 - 48);
-      ctx.font = `19px ${font}`;
-      ctx.fillText("INSERT CARTRIDGE OR", W / 2, H / 2 + 2);
+      ctx.fillText("POCKET-01 SYSTEM", W / 2, H / 2 - 52);
       ctx.font = `18px ${font}`;
-      ctx.fillText("PRESS ORANGE SIDE KEY", W / 2, H / 2 + 40);
+      ctx.fillText("INSERT CART-01: TETRIS", W / 2, H / 2 - 2);
+      ctx.fillText("INSERT CART-02: SNAKE", W / 2, H / 2 + 34);
+      ctx.font = `15px ${font}`;
+      ctx.fillText("OR SELECT ANY ROM PACK", W / 2, H / 2 + 76);
 
       this.texture.needsUpdate = true;
       return;
@@ -448,7 +708,11 @@ export class ConsoleScreen {
       ctx.fillStyle = "#5b5548";
       ctx.font = `15px ${font}`;
       ctx.fillText(
-        rawTag ? `[ ${rawTag.toUpperCase()} ]` : "CARTRIDGE READY · PRESS CONTROLS",
+        this.cartData?.builtinGame
+          ? "LAUNCHING GAME ROM..."
+          : rawTag
+            ? `[ ${rawTag.toUpperCase()} ]`
+            : "CARTRIDGE READY · PRESS CONTROLS",
         W / 2,
         242
       );
@@ -499,51 +763,45 @@ export class ConsoleScreen {
   }
 
   renderTetris(ctx, W, H, font) {
-    // Crisp backlit retro cream LCD background
     ctx.fillStyle = this.tetris.flashTimer > 0 ? "#fff6d8" : "#f4efe2";
     ctx.fillRect(0, 0, W, H);
 
-    // Top bar in Safety Orange / Klein Blue
     ctx.fillStyle = "#16171b";
     ctx.fillRect(0, 0, W, 42);
-    ctx.fillStyle = "#f25c19";
+    ctx.fillStyle = "#002fa7";
     ctx.fillRect(0, 0, 14, 42);
 
     ctx.fillStyle = "#faf8f2";
     ctx.font = `20px ${font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("TETRIS-01 // BUILT-IN", 24, 22);
+    ctx.fillText("CART-01 // TETRIS-01", 24, 22);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#f25c19";
     ctx.fillText(`LV.${this.tetris.level}`, W - 18, 22);
 
-    // Playfield dimensions (10 x 16 cells, 23px each => 230 x 368)
     const cell = 23;
     const boardX = 28;
     const boardY = 56;
-    const boardW = COLS * cell;
-    const boardH = ROWS * cell;
+    const boardW = T_COLS * cell;
+    const boardH = T_ROWS * cell;
 
-    // Playfield background & crisp black frame
     ctx.fillStyle = "#e8e1ce";
     ctx.fillRect(boardX, boardY, boardW, boardH);
     ctx.strokeStyle = "#16171b";
     ctx.lineWidth = 4;
     ctx.strokeRect(boardX - 2, boardY - 2, boardW + 4, boardH + 4);
 
-    // Subtle inner cell grid dots
     ctx.fillStyle = "rgba(22, 23, 27, 0.08)";
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < T_ROWS; r++) {
+      for (let c = 0; c < T_COLS; c++) {
         ctx.fillRect(boardX + c * cell + 10, boardY + r * cell + 10, 3, 3);
       }
     }
 
-    // Draw locked board blocks
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < T_ROWS; r++) {
+      for (let c = 0; c < T_COLS; c++) {
         const col = this.tetris.board[r][c];
         if (col) {
           this.drawBlock(ctx, boardX + c * cell, boardY + r * cell, cell, col);
@@ -551,7 +809,6 @@ export class ConsoleScreen {
       }
     }
 
-    // Draw ghost piece + active falling piece
     if (this.tetris.piece && (this.state === "tetris_play" || this.state === "tetris_pause")) {
       const p = this.tetris.piece;
       const gy = this.getGhostY();
@@ -585,11 +842,9 @@ export class ConsoleScreen {
       }
     }
 
-    // Right sidebar: NEXT piece + SCORE + LINES + CONTROLS hint
     const sideX = boardX + boardW + 24;
     const sideW = W - sideX - 22;
 
-    // NEXT box
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(sideX, boardY, sideW, 114);
     ctx.strokeStyle = "#16171b";
@@ -615,7 +870,6 @@ export class ConsoleScreen {
       }
     }
 
-    // SCORE box
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(sideX, boardY + 132, sideW, 74);
     ctx.strokeStyle = "#16171b";
@@ -627,7 +881,6 @@ export class ConsoleScreen {
     ctx.font = `24px ${font}`;
     ctx.fillText(String(this.tetris.score).padStart(5, "0"), sideX + sideW / 2, boardY + 184);
 
-    // LINES box
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(sideX, boardY + 222, sideW, 66);
     ctx.strokeStyle = "#16171b";
@@ -639,14 +892,12 @@ export class ConsoleScreen {
     ctx.font = `22px ${font}`;
     ctx.fillText(String(this.tetris.lines), sideX + sideW / 2, boardY + 269);
 
-    // Controls legend
     ctx.fillStyle = "#5a5448";
     ctx.font = `13px ${font}`;
     ctx.fillText("R ROTATE 90°", sideX + sideW / 2, boardY + 318);
     ctx.fillText("◄ ► MOVE", sideX + sideW / 2, boardY + 338);
     ctx.fillText("▼ DROP", sideX + sideW / 2, boardY + 358);
 
-    // Overlay banners for TITLE / PAUSE / GAME OVER
     const blink = Math.floor(this.time * 2.5) % 2 === 0;
     if (this.state === "tetris_title") {
       ctx.fillStyle = "rgba(244, 239, 226, 0.94)";
@@ -657,10 +908,10 @@ export class ConsoleScreen {
 
       ctx.fillStyle = "#002fa7";
       ctx.font = `28px ${font}`;
-      ctx.fillText("BLOCK-01", boardX + boardW / 2, boardY + 138);
-      ctx.fillStyle = "#f25c19";
-      ctx.font = `18px ${font}`;
-      ctx.fillText("TETRIS MODE", boardX + boardW / 2, boardY + 172);
+      ctx.fillText("TETRIS-01", boardX + boardW / 2, boardY + 138);
+      ctx.fillStyle = "#189b5b";
+      ctx.font = `15px ${font}`;
+      ctx.fillText("CASCADE GRAVITY", boardX + boardW / 2, boardY + 172);
 
       if (blink) {
         ctx.fillStyle = "#d92626";
@@ -696,15 +947,139 @@ export class ConsoleScreen {
     }
   }
 
+  renderSnake(ctx, W, H, font) {
+    ctx.fillStyle = "#f4efe2";
+    ctx.fillRect(0, 0, W, H);
+
+    // Top bar with Arcade Green accent
+    ctx.fillStyle = "#16171b";
+    ctx.fillRect(0, 0, W, 42);
+    ctx.fillStyle = "#189b5b";
+    ctx.fillRect(0, 0, 14, 42);
+
+    ctx.fillStyle = "#faf8f2";
+    ctx.font = `20px ${font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CART-02 // SNAKE-02", 24, 22);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#189b5b";
+    ctx.fillText(`SCORE ${String(this.snake.score).padStart(4, "0")}`, W - 18, 22);
+
+    // Playfield (16 x 14 cells, 24px each => 384 x 336, centered!)
+    const cell = 24;
+    const boardW = S_COLS * cell;
+    const boardH = S_ROWS * cell;
+    const boardX = Math.floor((W - boardW) / 2);
+    const boardY = 58;
+
+    ctx.fillStyle = "#e8e1ce";
+    ctx.fillRect(boardX, boardY, boardW, boardH);
+
+    // Dashed portal border to visually cue WRAP-AROUND WALLS!
+    ctx.strokeStyle = "#002fa7";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(boardX - 2, boardY - 2, boardW + 4, boardH + 4);
+    ctx.setLineDash([]);
+
+    // Subtle pixel dots
+    ctx.fillStyle = "rgba(22, 23, 27, 0.08)";
+    for (let r = 0; r < S_ROWS; r++) {
+      for (let c = 0; c < S_COLS; c++) {
+        ctx.fillRect(boardX + c * cell + 11, boardY + r * cell + 11, 2, 2);
+      }
+    }
+
+    // Draw food (pulsing Signal Red apple block)
+    const f = this.snake.food;
+    const pulse = Math.floor(this.time * 4) % 2 === 0 ? 0 : 2;
+    this.drawBlock(
+      ctx,
+      boardX + f.x * cell + pulse / 2,
+      boardY + f.y * cell + pulse / 2,
+      cell - pulse,
+      "#d92626"
+    );
+
+    // Draw snake body
+    this.snake.body.forEach((seg, idx) => {
+      const col = idx === 0 ? "#002fa7" : idx % 2 === 0 ? "#189b5b" : "#1f8552";
+      this.drawBlock(ctx, boardX + seg.x * cell, boardY + seg.y * cell, cell, col);
+      // Cute pixel eyes on snake head
+      if (idx === 0) {
+        ctx.fillStyle = "#faf8f2";
+        ctx.fillRect(boardX + seg.x * cell + 6, boardY + seg.y * cell + 6, 4, 4);
+        ctx.fillRect(boardX + seg.x * cell + 14, boardY + seg.y * cell + 6, 4, 4);
+      }
+    });
+
+    // Bottom status bar
+    ctx.fillStyle = "#16171b";
+    ctx.font = `14px ${font}`;
+    ctx.textAlign = "left";
+    ctx.fillText("WALLS: WRAP-AROUND", boardX, H - 18);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f25c19";
+    ctx.fillText(`BEST ${String(this.snake.best).padStart(4, "0")} · LEN ${this.snake.body.length}`, boardX + boardW, H - 18);
+
+    // Overlays
+    const blink = Math.floor(this.time * 2.5) % 2 === 0;
+    ctx.textAlign = "center";
+    if (this.state === "snake_title") {
+      ctx.fillStyle = "rgba(244, 239, 226, 0.94)";
+      ctx.fillRect(boardX + 46, boardY + 78, boardW - 92, 168);
+      ctx.strokeStyle = "#16171b";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(boardX + 46, boardY + 78, boardW - 92, 168);
+
+      ctx.fillStyle = "#189b5b";
+      ctx.font = `28px ${font}`;
+      ctx.fillText("SNAKE-02", W / 2, boardY + 118);
+      ctx.fillStyle = "#002fa7";
+      ctx.font = `16px ${font}`;
+      ctx.fillText("PORTAL WRAP WALLS", W / 2, boardY + 154);
+
+      if (blink) {
+        ctx.fillStyle = "#d92626";
+        ctx.font = `18px ${font}`;
+        ctx.fillText("PRESS START CAPSULE", W / 2, boardY + 206);
+      }
+    } else if (this.state === "snake_pause") {
+      ctx.fillStyle = "rgba(22, 23, 27, 0.85)";
+      ctx.fillRect(boardX + 76, boardY + 120, boardW - 152, 82);
+      ctx.fillStyle = "#faf8f2";
+      ctx.font = `24px ${font}`;
+      ctx.fillText("PAUSED", W / 2, boardY + 152);
+      ctx.font = `14px ${font}`;
+      ctx.fillStyle = "#f25c19";
+      ctx.fillText("START TO RESUME", W / 2, boardY + 182);
+    } else if (this.state === "snake_over") {
+      ctx.fillStyle = "rgba(22, 23, 27, 0.9)";
+      ctx.fillRect(boardX + 64, boardY + 106, boardW - 128, 114);
+      ctx.fillStyle = "#d92626";
+      ctx.font = `24px ${font}`;
+      ctx.fillText("GAME OVER", W / 2, boardY + 142);
+      ctx.fillStyle = "#faf8f2";
+      ctx.font = `15px ${font}`;
+      ctx.fillText(`SCORE ${this.snake.score}`, W / 2, boardY + 174);
+      if (blink) {
+        ctx.fillStyle = "#f25c19";
+        ctx.font = `14px ${font}`;
+        ctx.fillText("PRESS START", W / 2, boardY + 202);
+      }
+    }
+  }
+
   drawBlock(ctx, x, y, size, color) {
     ctx.fillStyle = color;
     ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
     ctx.strokeStyle = "#16171b";
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
-    // Crisp retro inner pixel highlight
     ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.fillRect(x + 4, y + 4, size - 10, 4);
+    ctx.fillRect(x + 4, y + 4, Math.max(2, size - 10), 4);
   }
 
   drawPixelGrid(ctx, W, H, color) {

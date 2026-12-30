@@ -265,20 +265,30 @@ function syncHudState() {
     cartCard.classList.add("hidden");
   }
 
-  if (screen.isTetrisActive) {
-    statusLed.classList.add("active");
-    statusText.textContent = "BUILT-IN · TETRIS-01 ACTIVE";
-    mobileTetrisBar?.classList.remove("hidden");
-  } else if (inserted) {
-    mobileTetrisBar?.classList.add("hidden");
+  if (inserted) {
     const label = (inserted.data.title || "").trim() || "UNTITLED PROJECT";
     ejectBar.classList.remove("hidden");
     ejectLabel.textContent = `LOADED: ${label.toUpperCase()}`;
+  } else {
+    ejectBar.classList.add("hidden");
+  }
+
+  if (screen.isTetrisActive) {
+    statusLed.classList.add("active");
+    statusText.textContent = "CART-01 · TETRIS-01 ACTIVE";
+    mobileTetrisBar?.classList.remove("hidden");
+    if (mtRotate) mtRotate.textContent = "↻ 90°";
+  } else if (screen.isSnakeActive) {
+    statusLed.classList.add("active");
+    statusText.textContent = "CART-02 · SNAKE-02 ACTIVE";
+    mobileTetrisBar?.classList.remove("hidden");
+    if (mtRotate) mtRotate.textContent = "▲ UP";
+  } else if (inserted) {
+    mobileTetrisBar?.classList.add("hidden");
     statusLed.classList.add("active");
     statusText.textContent = `ACTIVE · ${inserted.data.slotCode} LOADED`;
   } else {
     mobileTetrisBar?.classList.add("hidden");
-    ejectBar.classList.add("hidden");
     statusLed.classList.remove("active");
     statusText.textContent = pulled
       ? `INSPECTING · ${pulled.data.slotCode}`
@@ -496,7 +506,12 @@ btnMobileDrawer?.addEventListener("click", openMobileDrawer);
 btnCloseMobileDrawer?.addEventListener("click", closeMobileDrawer);
 mobileDrawerBackdrop?.addEventListener("click", closeMobileDrawer);
 
-// Mobile-Only Tetris Touch Controls (instant zero-latency pointerdown response!)
+// Sync HUD automatically when a game cartridge finishes its "LOAD SUCCESSFUL" banner and launches!
+window.addEventListener("console-game-state-changed", () => {
+  syncHudState();
+});
+
+// Mobile-Only Game Touch Controls (adapts seamlessly between Tetris Rotate & Snake UP!)
 const bindMobileTouch = (el, fn) => {
   el?.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -505,19 +520,25 @@ const bindMobileTouch = (el, fn) => {
   });
 };
 bindMobileTouch(mtLeft, () => {
-  screen.movePiece(-1, 0);
+  if (screen.isSnakeActive) screen.setSnakeDirection(-1, 0);
+  else screen.movePiece(-1, 0);
   sound.playRubberButtonPress(0);
 });
 bindMobileTouch(mtRight, () => {
-  screen.movePiece(1, 0);
+  if (screen.isSnakeActive) screen.setSnakeDirection(1, 0);
+  else screen.movePiece(1, 0);
   sound.playRubberButtonPress(1);
 });
 bindMobileTouch(mtDown, () => {
-  screen.movePiece(0, 1);
+  if (screen.isSnakeActive) screen.setSnakeDirection(0, 1);
+  else screen.movePiece(0, 1);
   sound.playRubberButtonPress(-1);
 });
 bindMobileTouch(mtRotate, () => {
-  if (screen.state === "tetris_play") {
+  if (screen.isSnakeActive) {
+    screen.setSnakeDirection(0, -1);
+    sound.playRubberButtonPress(2);
+  } else if (screen.state === "tetris_play") {
     screen.rotatePiece();
     sound.playMechanicalDetent(false);
     retroConsole.spring.velRotZ -= 0.35;
