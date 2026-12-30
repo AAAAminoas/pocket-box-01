@@ -433,48 +433,61 @@ function renderPixelStyledQr(canvas, qrDataUrl) {
     if (!canvas || !qrDataUrl) return resolve();
     const img = new Image();
     img.onload = () => {
-      const W = canvas.width;
+      // CRITICAL: Render at the QR image's EXACT native pixel dimensions (ZERO downsampling/aliasing!)
+      // so phone cameras decode it instantly with 100% reliability while keeping crisp pixel-art styling!
+      const nw = img.naturalWidth || 180;
+      const nh = img.naturalHeight || 180;
+      canvas.width = nw;
+      canvas.height = nh;
+
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, nw, nh);
+      ctx.drawImage(img, 0, 0, nw, nh);
 
-      // Sample onto an intermediate crisp grid (54x54 -> 4x4 px per block on 216x216)
-      const grid = 54;
-      const off = document.createElement("canvas");
-      off.width = grid;
-      off.height = grid;
-      const octx = off.getContext("2d", { willReadFrequently: true });
-      octx.imageSmoothingEnabled = false;
-      octx.fillStyle = "#ffffff";
-      octx.fillRect(0, 0, grid, grid);
-      octx.drawImage(img, 0, 0, grid, grid);
+      const imgData = ctx.getImageData(0, 0, nw, nh);
+      const d = imgData.data;
 
-      const pixels = octx.getImageData(0, 0, grid, grid).data;
-      const scale = W / grid;
+      // Finder pattern corner bounds (~30% from edges)
+      const cornerW = Math.floor(nw * 0.30);
+      const cornerH = Math.floor(nh * 0.30);
 
-      // Retro ivory paper backdrop
-      ctx.fillStyle = "#faf8f2";
-      ctx.fillRect(0, 0, W, W);
-
-      for (let y = 0; y < grid; y++) {
-        for (let x = 0; x < grid; x++) {
-          const i = (y * grid + x) * 4;
-          const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-          if (lum < 145) {
-            // Subtle Klein Blue / Signal Red accent on the outer finder corners (still dark & 100% scannable!)
-            const inTopLeft = x < 16 && y < 16;
-            const inTopRight = x > grid - 17 && y < 16;
-            const inBotLeft = x < 16 && y > grid - 17;
+      for (let y = 0; y < nh; y++) {
+        for (let x = 0; x < nw; x++) {
+          const i = (y * nw + x) * 4;
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (lum > 180) {
+            // Crisp retro ivory paper (#faf8f2)
+            d[i] = 250;
+            d[i + 1] = 248;
+            d[i + 2] = 242;
+            d[i + 3] = 255;
+          } else {
+            const inTopLeft = x < cornerW && y < cornerH;
+            const inTopRight = x > nw - cornerW && y < cornerH;
+            const inBotLeft = x < cornerW && y > nh - cornerH;
             if (inTopLeft || inBotLeft) {
-              ctx.fillStyle = "#00227a";
+              // Deep Klein Blue (#00227a)
+              d[i] = 0;
+              d[i + 1] = 34;
+              d[i + 2] = 122;
             } else if (inTopRight) {
-              ctx.fillStyle = "#a81818";
+              // Deep Signal Red (#a81818)
+              d[i] = 168;
+              d[i + 1] = 24;
+              d[i + 2] = 24;
             } else {
-              ctx.fillStyle = "#141518";
+              // Deep Charcoal Black (#141518)
+              d[i] = 20;
+              d[i + 1] = 21;
+              d[i + 2] = 24;
             }
-            ctx.fillRect(Math.floor(x * scale), Math.floor(y * scale), Math.ceil(scale), Math.ceil(scale));
+            d[i + 3] = 255;
           }
         }
       }
+      ctx.putImageData(imgData, 0, 0);
       resolve();
     };
     img.onerror = () => resolve();

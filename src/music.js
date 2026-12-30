@@ -674,16 +674,43 @@ export class MusicAccountPlayer {
     return { ok: false, error: "当前公共扫码节点繁忙，请点击刷新重试，或直接粘贴歌单 ID / 导入本地音频" };
   }
 
+  cleanNeteaseCookie(rawCookie = "") {
+    if (!rawCookie) return "";
+    const skip = new Set(["max-age", "expires", "path", "domain", "httponly", "secure", "samesite"]);
+    const map = new Map();
+    rawCookie.split(";").forEach((part) => {
+      const idx = part.indexOf("=");
+      if (idx <= 0) return;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (!k || skip.has(k.toLowerCase())) return;
+      map.set(k, v);
+    });
+    return Array.from(map.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join("; ");
+  }
+
+  async postNeteaseApi(base, path, body = {}) {
+    const sep = path.includes("?") ? "&" : "?";
+    const res = await fetch(`${base}${path}${sep}timestamp=${Date.now()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.json();
+  }
+
   async checkNeteaseQrStatus(apiBase, key) {
     const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
     try {
       const res = await fetch(
-        `${base}/login/qr/check?key=${encodeURIComponent(key)}&timestamp=${Date.now()}`
+        `${base}/login/qr/check?key=${encodeURIComponent(key)}&noCookie=true&timestamp=${Date.now()}`
       );
       const json = await res.json();
       // 800 expired, 801 waiting, 802 confirming, 803 logged in!
       if (json.code === 803) {
-        this.authCookie = json.cookie || "";
+        this.authCookie = this.cleanNeteaseCookie(json.cookie || "");
         this.platform = "netease";
         await this.fetchNeteaseAccountAndPlaylists(base, this.authCookie);
         return { code: 803, ok: true, playlists: this.userPlaylists, accountName: this.accountName };
@@ -696,18 +723,20 @@ export class MusicAccountPlayer {
 
   async fetchNeteaseAccountAndPlaylists(apiBase, cookie = "") {
     const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
-    const cParam = cookie ? `&cookie=${encodeURIComponent(cookie)}` : "";
+    const cleanCookie = this.cleanNeteaseCookie(cookie || this.authCookie);
     try {
-      const stRes = await fetch(`${base}/login/status?timestamp=${Date.now()}${cParam}`);
-      const stJson = await stRes.json();
+      const stJson = await this.postNeteaseApi(base, "/login/status", { cookie: cleanCookie });
       const profile = stJson?.data?.profile;
-      if (profile?.userId) {
-        this.userId = String(profile.userId);
-        this.accountName = profile.nickname || "网易云用户";
-        const plRes = await fetch(
-          `${base}/user/playlist?uid=${encodeURIComponent(this.userId)}&limit=20${cParam}`
+      const account = stJson?.data?.account;
+      const uid = profile?.userId || account?.id;
+      if (uid) {
+        this.userId = String(uid);
+        this.accountName = profile?.nickname || "网易云用户";
+        const plJson = await this.postNeteaseApi(
+          base,
+          `/user/playlist?uid=${encodeURIComponent(this.userId)}&limit=20`,
+          { cookie: cleanCookie }
         );
-        const plJson = await plRes.json();
         if (Array.isArray(plJson.playlist)) {
           this.userPlaylists = plJson.playlist.map((p) => ({
             id: String(p.id),
@@ -730,20 +759,22 @@ export class MusicAccountPlayer {
 
   async loadNeteasePlaylistById(apiBase, playlistId) {
     const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
-    const cParam = this.authCookie ? `&cookie=${encodeURIComponent(this.authCookie)}` : "";
+    const cleanCookie = this.cleanNeteaseCookie(this.authCookie);
     try {
-      const res = await fetch(
-        `${base}/playlist/track/all?id=${encodeURIComponent(playlistId)}&limit=35${cParam}`
+      const json = await this.postNeteaseApi(
+        base,
+        `/playlist/track/all?id=${encodeURIComponent(playlistId)}&limit=35`,
+        { cookie: cleanCookie }
       );
-      const json = await res.json();
       if (Array.isArray(json.songs) && json.songs.length > 0) {
         const ids = json.songs.map((s) => s.id).join(",");
         let urlMap = new Map();
         try {
-          const uRes = await fetch(
-            `${base}/song/url/v1?id=${ids}&level=standard${cParam}`
+          const uJson = await this.postNeteaseApi(
+            base,
+            `/song/url/v1?id=${ids}&level=standard`,
+            { cookie: cleanCookie }
           );
-          const uJson = await uRes.json();
           if (Array.isArray(uJson.data)) {
             uJson.data.forEach((d) => {
               if (d.url) urlMap.set(String(d.id), d.url);
