@@ -1150,6 +1150,175 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* Side Playlist & Track Selector Panel (floats right beside the upright turntable!) */
+.vinyl-playlist-panel {
+  position: fixed;
+  width: 256px;
+  max-height: 336px;
+  display: flex;
+  flex-direction: column;
+  background: var(--beige);
+  border: 2.5px solid var(--black);
+  box-shadow: 6px 6px 0 var(--black);
+  z-index: 32;
+  font-family: "ZpixFallback", monospace;
+  transform: translate(0, -50%);
+  overflow: hidden;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinyl-playlist-panel.hidden {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vpp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  background: var(--black);
+  color: var(--white);
+  border-bottom: 2px solid var(--black);
+  flex-shrink: 0;
+}
+
+.vpp-badge {
+  background: var(--klein);
+  color: var(--white);
+  padding: 2px 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.vpp-badge.netease {
+  background: var(--red);
+}
+
+.vpp-badge.qq {
+  background: #189b5b;
+}
+
+.vpp-count {
+  flex: 1;
+  font-size: 11px;
+  color: var(--beige);
+}
+
+.vpp-link-btn {
+  font-family: "ZpixFallback", monospace;
+  font-size: 10px;
+  padding: 3px 6px;
+  background: var(--white);
+  color: var(--black);
+  border: 1.5px solid var(--white);
+  cursor: pointer;
+}
+
+.vpp-link-btn:hover {
+  background: var(--red);
+  color: var(--white);
+  border-color: var(--red);
+}
+
+.vpp-playlists {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 7px 8px;
+  background: var(--white);
+  border-bottom: 2px solid var(--black);
+  flex-shrink: 0;
+}
+
+.vpp-pl-chip {
+  font-family: "ZpixFallback", monospace;
+  font-size: 11px;
+  padding: 3px 8px;
+  background: var(--beige);
+  color: var(--black);
+  border: 1.5px solid var(--black);
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vpp-pl-chip:hover,
+.vpp-pl-chip.active {
+  background: var(--klein);
+  color: var(--white);
+}
+
+.vpp-tracks {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vpp-track-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  background: var(--white);
+  border: 1.5px solid var(--black);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s ease, transform 0.08s ease;
+}
+
+.vpp-track-row:hover {
+  background: var(--beige-deep);
+}
+
+.vpp-track-row.active {
+  background: var(--klein);
+  color: var(--white);
+  border-color: var(--black);
+  box-shadow: 2px 2px 0 var(--black);
+}
+
+.vpp-track-idx {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: var(--klein);
+  min-width: 18px;
+}
+
+.vpp-track-row.active .vpp-track-idx {
+  color: #ffd166;
+}
+
+.vpp-track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.vpp-track-title {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vpp-track-artist {
+  font-size: 10px;
+  color: #6b6355;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.vpp-track-row.active .vpp-track-artist {
+  color: rgba(250, 248, 242, 0.82);
+}
+
 /* Top-Right Music Account Trigger Pill */
 .music-link-btn {
   font-family: "ZpixFallback", var(--font-pixel);
@@ -1860,6 +2029,7 @@ body {
   .cam-switcher,
   .hud-dock,
   .vinyl-switcher,
+  .vinyl-playlist-panel,
   .vinyl-progress-hud,
   .music-link-btn,
   .cart-card {

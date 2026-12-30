@@ -321,6 +321,17 @@
     <button class="vinyl-drop-btn" id="btn-vinyl-drop" title="Drop onto platter">▼ PLAY</button>
   </div>
 
+  <!-- Vinyl Side Playlist & Track Selector Panel (pops up right beside the upright turntable!) -->
+  <aside class="vinyl-playlist-panel hidden" id="vinyl-playlist-panel" aria-label="Turntable Playlist">
+    <div class="vpp-head">
+      <span class="vpp-badge" id="vpp-badge">PLAYLIST</span>
+      <span class="vpp-count" id="vpp-count">6 首</span>
+      <button class="vpp-link-btn" id="btn-vpp-account" title="Connect or Switch Account">♪ 登录/换歌单</button>
+    </div>
+    <div class="vpp-playlists" id="vpp-playlists"></div>
+    <div class="vpp-tracks" id="vpp-tracks"></div>
+  </aside>
+
   <!-- Live Vinyl Progress & DJ Scrubbing Bar (shows real-time playback & responds to spinning the 3D vinyl!) -->
   <div class="vinyl-progress-hud" id="vinyl-progress-hud" aria-label="Vinyl Playback Progress">
     <div class="vp-top-row">

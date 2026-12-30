@@ -223,6 +223,26 @@ export class VinylTurntable {
     return VINYL_RECORDS[this.recordIndex];
   }
 
+  get records() {
+    return VINYL_RECORDS;
+  }
+
+  selectRecord(idx) {
+    const prev = this.recordIndex;
+    const next = ((idx % VINYL_RECORDS.length) + VINYL_RECORDS.length) % VINYL_RECORDS.length;
+    const delta = next >= prev ? 1 : -1;
+    this.recordIndex = next;
+    const rec = this.currentRecord;
+    if (!this.liveCoverSource) {
+      this.targetDiscColor.setHex(rec.discHex);
+      this.targetOuterRingColor.setHex(rec.ringHex);
+      drawVinylLabel(this.labelCanvas, rec);
+      this.labelTex.needsUpdate = true;
+    }
+    this.triggerSwapBounce(delta);
+    return rec;
+  }
+
   buildTurntable() {
     const { rackPowderWhite, blackBezel, brushedMetal, redPOM } = this.materials;
     const { normalMap, roughnessMap } = createVinylGrooveTextures(512);

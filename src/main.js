@@ -463,6 +463,122 @@ const vpTrackRail = document.getElementById("vp-track-rail");
 const vpTrackFill = document.getElementById("vp-track-fill");
 const vpTrackThumb = document.getElementById("vp-track-thumb");
 
+// Vinyl Side Playlist & Track Selector Panel (floats right beside the upright turntable!)
+const vinylPlaylistPanel = document.getElementById("vinyl-playlist-panel");
+const vppBadge = document.getElementById("vpp-badge");
+const vppCount = document.getElementById("vpp-count");
+const btnVppAccount = document.getElementById("btn-vpp-account");
+const vppPlaylistsEl = document.getElementById("vpp-playlists");
+const vppTracksEl = document.getElementById("vpp-tracks");
+
+function renderVinylSidePlaylist() {
+  if (!vinylPlaylistPanel || !vppPlaylistsEl || !vppTracksEl) return;
+  vinylPlaylistPanel.classList.toggle("hidden", !vinyl.isPopped);
+  if (!vinyl.isPopped) return;
+
+  // 1. Header badge & count
+  if (musicPlayer.isConnected) {
+    const isQQ = musicPlayer.platform === "qq";
+    const isFile = musicPlayer.platform === "file";
+    if (vppBadge) {
+      vppBadge.textContent = isFile ? "本地音频" : isQQ ? "QQ音乐" : "网易云";
+      vppBadge.className = `vpp-badge ${isQQ ? "qq" : isFile ? "" : "netease"}`;
+    }
+    if (vppCount) vppCount.textContent = `${musicPlayer.tracks.length} 首`;
+  } else {
+    if (vppBadge) {
+      vppBadge.textContent = "黑胶收藏";
+      vppBadge.className = "vpp-badge";
+    }
+    if (vppCount) vppCount.textContent = `${vinyl.records.length} 张`;
+  }
+
+  // 2. Playlist switcher chips (user's logged-in playlists OR quick-switch presets!)
+  vppPlaylistsEl.innerHTML = "";
+  const userPls = musicPlayer.userPlaylists || [];
+  if (userPls.length > 0) {
+    userPls.slice(0, 15).forEach((pl) => {
+      const chip = document.createElement("button");
+      chip.className = `vpp-pl-chip${pl.id === musicPlayer.playlistId ? " active" : ""}`;
+      chip.textContent = `${pl.name.slice(0, 9)} (${pl.count})`;
+      chip.addEventListener("click", async () => {
+        chip.textContent = "载入中...";
+        await musicPlayer.loadNeteasePlaylistById(musicPlayer.customApiBase, pl.id);
+        vinyl.setPlaying(true);
+        vinyl.triggerSwapBounce(1);
+        syncVinylHud();
+      });
+      vppPlaylistsEl.appendChild(chip);
+    });
+  } else {
+    const quickSources = [
+      { key: "local", label: "默认黑胶", active: !musicPlayer.isConnected },
+      { key: "netease", label: "网易云精选", active: musicPlayer.isConnected && musicPlayer.platform === "netease" },
+      { key: "qq", label: "QQ音乐精选", active: musicPlayer.isConnected && musicPlayer.platform === "qq" },
+    ];
+    quickSources.forEach((src) => {
+      const chip = document.createElement("button");
+      chip.className = `vpp-pl-chip${src.active ? " active" : ""}`;
+      chip.textContent = src.label;
+      chip.addEventListener("click", async () => {
+        if (src.key === "local") {
+          musicPlayer.disconnect();
+        } else {
+          await musicPlayer.connectAccount({ platform: src.key, input: "", useDemo: true });
+          vinyl.setPlaying(true);
+        }
+        vinyl.triggerSwapBounce(1);
+        syncVinylHud();
+      });
+      vppPlaylistsEl.appendChild(chip);
+    });
+  }
+
+  // 3. Scrollable Tracklist (click any song to play immediately!)
+  vppTracksEl.innerHTML = "";
+  if (musicPlayer.isConnected && musicPlayer.tracks.length > 0) {
+    musicPlayer.tracks.forEach((track, idx) => {
+      const isCur = idx === musicPlayer.trackIndex;
+      const row = document.createElement("button");
+      row.className = `vpp-track-row${isCur ? " active" : ""}`;
+      row.innerHTML = `
+        <span class="vpp-track-idx">${isCur ? "▶" : String(idx + 1).padStart(2, "0")}</span>
+        <div class="vpp-track-info">
+          <div class="vpp-track-title">${track.title}</div>
+          <div class="vpp-track-artist">${track.artist || "ARTIST"}</div>
+        </div>
+      `;
+      row.addEventListener("click", async () => {
+        vinyl.setPlaying(true);
+        vinyl.triggerSwapBounce(idx >= musicPlayer.trackIndex ? 1 : -1);
+        await musicPlayer.playTrackAt(idx);
+        syncVinylHud();
+      });
+      vppTracksEl.appendChild(row);
+    });
+  } else {
+    vinyl.records.forEach((rec, idx) => {
+      const isCur = idx === vinyl.recordIndex;
+      const row = document.createElement("button");
+      row.className = `vpp-track-row${isCur ? " active" : ""}`;
+      row.innerHTML = `
+        <span class="vpp-track-idx">${isCur ? "▶" : String(idx + 1).padStart(2, "0")}</span>
+        <div class="vpp-track-info">
+          <div class="vpp-track-title">${rec.name}</div>
+          <div class="vpp-track-artist">${rec.sub} · 33⅓ RPM</div>
+        </div>
+      `;
+      row.addEventListener("click", () => {
+        vinyl.selectRecord(idx);
+        vinyl.setPlaying(true);
+        musicPlayer.setPlaying(true);
+        syncVinylHud();
+      });
+      vppTracksEl.appendChild(row);
+    });
+  }
+}
+
 function formatTimeMMSS(seconds) {
   const s = Math.max(0, Math.floor(seconds || 0));
   const m = Math.floor(s / 60);
@@ -685,6 +801,8 @@ function syncVinylHud() {
       musicAudioMode.textContent = "待播放";
     }
   }
+
+  renderVinylSidePlaylist();
 }
 
 musicPlayer.onChange((state) => {
@@ -814,6 +932,7 @@ musicLocalFile?.addEventListener("change", async () => {
 
 btnOpenMusic?.addEventListener("click", openMusicModal);
 btnVinylAccount?.addEventListener("click", openMusicModal);
+btnVppAccount?.addEventListener("click", openMusicModal);
 btnCloseMusicModal?.addEventListener("click", closeMusicModal);
 musicModalBackdrop?.addEventListener("click", (e) => {
   if (e.target === musicModalBackdrop) closeMusicModal();
@@ -1472,6 +1591,21 @@ function updateVinylSwitcherPosition() {
 
   vinylSwitcher.style.left = `${clampedX}px`;
   vinylSwitcher.style.top = `${clampedY}px`;
+
+  // Also anchor the side playlist panel cleanly right beside the upright turntable!
+  if (vinylPlaylistPanel && !vinylPlaylistPanel.classList.contains("hidden")) {
+    vinylProjVec.copy(vinyl.root.position);
+    vinylProjVec.x += 1.24;
+    vinylProjVec.y += 0.02;
+    vinylProjVec.project(camera);
+    const px = (vinylProjVec.x * 0.5 + 0.5) * window.innerWidth;
+    const py = (-vinylProjVec.y * 0.5 + 0.5) * window.innerHeight;
+    const panelW = vinylPlaylistPanel.offsetWidth || 256;
+    const clampedPx = THREE.MathUtils.clamp(px, 16, window.innerWidth - panelW - 16);
+    const clampedPy = THREE.MathUtils.clamp(py, 210, window.innerHeight - 195);
+    vinylPlaylistPanel.style.left = `${clampedPx}px`;
+    vinylPlaylistPanel.style.top = `${clampedPy}px`;
+  }
 }
 
 window.addEventListener("resize", () => {

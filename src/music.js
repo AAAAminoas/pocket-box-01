@@ -1169,6 +1169,15 @@ export class MusicAccountPlayer {
     return this.currentTrack;
   }
 
+  async playTrackAt(index) {
+    if (!this.isConnected || this.tracks.length === 0) return null;
+    const clamped = ((index % this.tracks.length) + this.tracks.length) % this.tracks.length;
+    this.trackIndex = clamped;
+    this.isPlaying = true;
+    await this.loadCurrentTrack(true);
+    return this.currentTrack;
+  }
+
   next() {
     return this.switchTrack(1);
   }
