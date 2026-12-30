@@ -575,6 +575,8 @@ function syncVinylHud() {
       musicAudioMode.textContent = "已暂停";
     } else if (musicPlayer.audioMode === "stream") {
       musicAudioMode.textContent = "原曲发声中";
+    } else if (musicPlayer.audioMode === "waiting_gesture") {
+      musicAudioMode.textContent = "点红键播原曲";
     } else if (musicPlayer.audioMode === "synth") {
       musicAudioMode.textContent = "黑胶律动中";
     } else {

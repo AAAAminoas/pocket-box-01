@@ -833,6 +833,45 @@ export class MusicAccountPlayer {
     return { ok: false, count: 0 };
   }
 
+  async fetchFreshNeteaseSongUrl(trackId) {
+    const base = (this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
+    const shortCookie = this.extractMusicUCookie(this.authCookie);
+    const cParam = shortCookie ? `&cookie=${encodeURIComponent(shortCookie)}` : "";
+
+    const upgradeHttps = (u) => (u ? u.replace(/^http:\/\//i, "https://") : "");
+
+    // 1. Try /song/url/v1 (logged-in standard/exhigh)
+    try {
+      const r1 = await fetch(
+        `${base}/song/url/v1?id=${encodeURIComponent(trackId)}&level=standard${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
+      );
+      if (r1.ok) {
+        const j1 = await r1.json();
+        const u1 = j1?.data?.[0]?.url;
+        if (u1) return upgradeHttps(u1);
+      }
+    } catch {
+      // try next
+    }
+
+    // 2. Try /song/url (classic endpoint)
+    try {
+      const r2 = await fetch(
+        `${base}/song/url?id=${encodeURIComponent(trackId)}${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
+      );
+      if (r2.ok) {
+        const j2 = await r2.json();
+        const u2 = j2?.data?.[0]?.url;
+        if (u2) return upgradeHttps(u2);
+      }
+    } catch {
+      // try next
+    }
+
+    // 3. Try Meting direct redirect URL (works even for many non-VIP tracks without cookie!)
+    return `https://api.injahow.cn/meting/?server=netease&type=url&id=${encodeURIComponent(trackId)}`;
+  }
+
   async loadNeteasePlaylistById(apiBase, playlistId) {
     const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
     const shortCookie = this.extractMusicUCookie(this.authCookie);
@@ -849,14 +888,16 @@ export class MusicAccountPlayer {
           const uRes = await fetch(
             `${base}/song/url/v1?id=${ids}&level=standard${cParam}&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
           );
-          const uJson = await uRes.json();
-          if (Array.isArray(uJson.data)) {
-            uJson.data.forEach((d) => {
-              if (d.url) urlMap.set(String(d.id), d.url);
-            });
+          if (uRes.ok) {
+            const uJson = await uRes.json();
+            if (Array.isArray(uJson.data)) {
+              uJson.data.forEach((d) => {
+                if (d.url) urlMap.set(String(d.id), d.url.replace(/^http:\/\//i, "https://"));
+              });
+            }
           }
         } catch {
-          // fallback to outer url
+          // will fetch fresh URL on-demand in loadCurrentTrack
         }
 
         this.platform = "netease";
@@ -866,8 +907,8 @@ export class MusicAccountPlayer {
           title: s.name || "UNTITLED",
           artist: (s.ar || []).map((a) => a.name).join(" / ") || "ARTIST",
           platform: "netease",
-          coverUrl: s.al?.picUrl ? `${s.al.picUrl}?param=320y320` : "",
-          audioUrl: urlMap.get(String(s.id)) || `https://music.163.com/song/media/outer/url?id=${s.id}.mp3`,
+          coverUrl: s.al?.picUrl ? `${s.al.picUrl.replace(/^http:\/\//i, "https://")}?param=320y320` : "",
+          audioUrl: urlMap.get(String(s.id)) || "",
         }));
         this.trackIndex = 0;
         this.isConnected = true;
@@ -1067,12 +1108,22 @@ export class MusicAccountPlayer {
     this.currentCoverSource = coverSource;
     this.currentTheme = extractDominantThemeColor(coverSource);
 
-    // 2. Start real audible playback (real MP3 stream first, seamless synth groove fallback!)
+    // 2. Start real audible playback (fetch fresh HTTPS song URL on-demand for NetEase tracks!)
     this.audio.pause();
     this.synth.stop();
 
-    if (track.audioUrl) {
-      this.audio.src = track.audioUrl;
+    let playUrl = track.audioUrl ? track.audioUrl.replace(/^http:\/\//i, "https://") : "";
+    if (track.platform === "netease" && /^\d+$/.test(String(track.id || ""))) {
+      const fresh = await this.fetchFreshNeteaseSongUrl(track.id);
+      if (fresh) {
+        playUrl = fresh;
+        track.audioUrl = fresh;
+      }
+    }
+
+    if (playUrl) {
+      this.audio.src = playUrl;
+      this.audioMode = "stream";
       if (autoplayAudio && this.isPlaying) {
         this.audio
           .play()
@@ -1080,9 +1131,13 @@ export class MusicAccountPlayer {
             this.audioMode = "stream";
             this.emit({ reason: "audio_mode" });
           })
-          .catch(() => {
-            // Stream blocked/VIP -> immediately play real audible Lo-Fi vinyl synth groove!
-            if (this.isPlaying) {
+          .catch((err) => {
+            // If blocked ONLY by browser Autoplay Policy (NotAllowedError), keep audio.src ready
+            // so clicking the Red Play button plays the REAL song instead of sticking on synth!
+            if (err && err.name === "NotAllowedError") {
+              this.audioMode = "waiting_gesture";
+              this.emit({ reason: "audio_mode" });
+            } else if (this.isPlaying) {
               this.audioMode = "synth";
               this.synth.start(track);
               this.emit({ reason: "audio_mode" });
@@ -1120,7 +1175,8 @@ export class MusicAccountPlayer {
     this.isPlaying = Boolean(shouldPlay);
     if (this.isPlaying) {
       if (this.isConnected && this.currentTrack) {
-        if (this.audio.src && this.audioMode !== "synth") {
+        if (this.audio.src) {
+          this.synth.stop();
           this.audio
             .play()
             .then(() => {
@@ -1137,7 +1193,6 @@ export class MusicAccountPlayer {
           this.synth.start(this.currentTrack);
         }
       } else {
-        // Even in default local vinyl mode, resuming plays the warm turntable lo-fi groove!
         this.audioMode = "synth";
         this.synth.start(PRESET_TRACKS.netease[0]);
       }

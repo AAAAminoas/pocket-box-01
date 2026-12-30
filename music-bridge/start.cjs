@@ -1,6 +1,15 @@
-const { serveNcmApi } = require("@neteasecloudmusicapienhanced/api/server");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const tokenPath = path.join(os.tmpdir(), "anonymous_token");
+if (!fs.existsSync(tokenPath)) {
+  fs.writeFileSync(tokenPath, "", "utf8");
+}
 
 process.env.CORS_ALLOW_ORIGIN = "*";
+
+const { serveNcmApi } = require("@neteasecloudmusicapienhanced/api/server");
 
 serveNcmApi({
   checkVersion: false,
