@@ -9,6 +9,8 @@
 
 const STORAGE_KEY = "pocket01_music_account_v2";
 
+const NETEASE_REAL_IP = "116.25.146.177";
+
 // Built-in public NetEase Cloud Music API nodes (zero manual localhost setup needed!)
 const PUBLIC_NETEASE_APIS = [
   "https://netease-cloud-music-api-psi-three.vercel.app",
@@ -454,6 +456,8 @@ export function parseMusicInput(platform, rawInput) {
   if (!text) return null;
 
   if (platform === "netease") {
+    const userMatch = text.match(/user\/home\?id=(\d+)/i) || text.match(/uid=(\d+)/i);
+    if (userMatch) return { type: "user", id: userMatch[1] };
     const songMatch = text.match(/song\?id=(\d+)/i);
     if (songMatch) return { type: "song", id: songMatch[1] };
     const plMatch = text.match(/playlist\?id=(\d+)/i) || text.match(/id=(\d+)/i);
@@ -645,7 +649,10 @@ export class MusicAccountPlayer {
       try {
         const c1 = new AbortController();
         const t1 = setTimeout(() => c1.abort(), 5500);
-        const keyRes = await fetch(`${base}/login/qr/key?timestamp=${Date.now()}`, { signal: c1.signal });
+        const keyRes = await fetch(
+          `${base}/login/qr/key?realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+          { signal: c1.signal }
+        );
         clearTimeout(t1);
         if (!keyRes.ok) continue;
         const keyJson = await keyRes.json();
@@ -655,7 +662,7 @@ export class MusicAccountPlayer {
         const c2 = new AbortController();
         const t2 = setTimeout(() => c2.abort(), 5500);
         const qrRes = await fetch(
-          `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&timestamp=${Date.now()}`,
+          `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
           { signal: c2.signal }
         );
         clearTimeout(t2);
@@ -693,68 +700,97 @@ export class MusicAccountPlayer {
 
   async postNeteaseApi(base, path, body = {}) {
     const sep = path.includes("?") ? "&" : "?";
-    const res = await fetch(`${base}${path}${sep}timestamp=${Date.now()}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await fetch(
+      `${base}${path}${sep}realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    );
     return res.json();
   }
 
   async checkNeteaseQrStatus(apiBase, key) {
-    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
     try {
       const res = await fetch(
-        `${base}/login/qr/check?key=${encodeURIComponent(key)}&noCookie=true&timestamp=${Date.now()}`
+        `${base}/login/qr/check?key=${encodeURIComponent(key)}&noCookie=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`
       );
       const json = await res.json();
       // 800 expired, 801 waiting, 802 confirming, 803 logged in!
-      if (json.code === 803) {
-        this.authCookie = this.cleanNeteaseCookie(json.cookie || "");
-        this.platform = "netease";
-        await this.fetchNeteaseAccountAndPlaylists(base, this.authCookie);
-        return { code: 803, ok: true, playlists: this.userPlaylists, accountName: this.accountName };
-      }
-      return { code: json.code, message: json.message || "" };
+      return {
+        code: json.code,
+        message: json.message || "",
+        cookie: json.cookie || "",
+        apiBase: base,
+      };
     } catch {
-      return { code: -1, message: "轮询状态失败" };
+      return { code: -1, message: "轮询网络波动，继续等待..." };
     }
   }
 
+  async completeNeteaseQrLogin(apiBase, rawCookie) {
+    const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
+    this.authCookie = this.cleanNeteaseCookie(rawCookie || "");
+    this.platform = "netease";
+    await this.fetchNeteaseAccountAndPlaylists(base, this.authCookie);
+    return {
+      ok: Boolean(this.userId || this.userPlaylists.length > 0),
+      playlists: this.userPlaylists,
+      accountName: this.accountName,
+    };
+  }
+
   async fetchNeteaseAccountAndPlaylists(apiBase, cookie = "") {
-    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
     const cleanCookie = this.cleanNeteaseCookie(cookie || this.authCookie);
     try {
+      let profile = null;
+      let account = null;
+
+      // Try /login/status first, then /user/account as backup
       const stJson = await this.postNeteaseApi(base, "/login/status", { cookie: cleanCookie });
-      const profile = stJson?.data?.profile;
-      const account = stJson?.data?.account;
+      profile = stJson?.data?.profile || null;
+      account = stJson?.data?.account || null;
+
+      if (!profile?.userId && !account?.id) {
+        const accJson = await this.postNeteaseApi(base, "/user/account", { cookie: cleanCookie });
+        profile = accJson?.profile || null;
+        account = accJson?.account || null;
+      }
+
       const uid = profile?.userId || account?.id;
       if (uid) {
         this.userId = String(uid);
         this.accountName = profile?.nickname || "网易云用户";
-        const plJson = await this.postNeteaseApi(
-          base,
-          `/user/playlist?uid=${encodeURIComponent(this.userId)}&limit=20`,
-          { cookie: cleanCookie }
-        );
-        if (Array.isArray(plJson.playlist)) {
-          this.userPlaylists = plJson.playlist.map((p) => ({
-            id: String(p.id),
-            name: p.name,
-            count: p.trackCount || 0,
-            cover: p.coverImgUrl || "",
-          }));
-          // Auto-load the user's first playlist ("我喜欢的音乐") immediately!
-          if (this.userPlaylists.length > 0) {
-            await this.loadNeteasePlaylistById(base, this.userPlaylists[0].id);
-          }
-        }
+        await this.loadNeteaseUserPlaylists(base, this.userId, cleanCookie);
       }
     } catch {
       // ignore
     }
     this.saveState();
     this.emit({ reason: "account_synced" });
+  }
+
+  async loadNeteaseUserPlaylists(apiBase, uid, cleanCookie = "") {
+    const base = (apiBase || this.customApiBase || PUBLIC_NETEASE_APIS[0]).trim().replace(/\/+$/, "");
+    const plJson = await this.postNeteaseApi(
+      base,
+      `/user/playlist?uid=${encodeURIComponent(uid)}&limit=20`,
+      cleanCookie ? { cookie: cleanCookie } : {}
+    );
+    if (Array.isArray(plJson.playlist) && plJson.playlist.length > 0) {
+      this.userPlaylists = plJson.playlist.map((p) => ({
+        id: String(p.id),
+        name: p.name,
+        count: p.trackCount || 0,
+        cover: p.coverImgUrl || "",
+      }));
+      await this.loadNeteasePlaylistById(base, this.userPlaylists[0].id);
+      return { ok: true, count: this.userPlaylists.length };
+    }
+    return { ok: false, count: 0 };
   }
 
   async loadNeteasePlaylistById(apiBase, playlistId) {
@@ -866,6 +902,18 @@ export class MusicAccountPlayer {
 
     this.playlistId = parsed.id;
     const server = platform === "netease" ? "netease" : "tencent";
+
+    // Direct live NetEase Vercel API support (handles user profile URLs & playlists reliably!)
+    if (platform === "netease") {
+      const apiBase = this.customApiBase || PUBLIC_NETEASE_APIS[0];
+      if (parsed.type === "user") {
+        const uRes = await this.loadNeteaseUserPlaylists(apiBase, parsed.id);
+        if (uRes.ok) return { ok: true, count: this.tracks.length, mode: "live" };
+      } else if (parsed.type === "playlist") {
+        const pRes = await this.loadNeteasePlaylistById(apiBase, parsed.id);
+        if (pRes.ok) return { ok: true, count: pRes.count, mode: "live" };
+      }
+    }
 
     const endpoints = [];
     if (this.customApiBase) {

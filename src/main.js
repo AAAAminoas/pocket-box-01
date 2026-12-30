@@ -659,8 +659,10 @@ function closeMusicModal() {
   musicModalBackdrop?.classList.add("hidden");
 }
 
+let qrPollBusy = false;
 async function launchPixelQrScan() {
   stopQrPoll();
+  qrPollBusy = false;
   qrScanBackdrop?.classList.remove("hidden");
   drawPixelLoadingPattern(pixelQrCanvas);
   if (qrScanStatus) qrScanStatus.textContent = "正在连接节点并生成像素二维码...";
@@ -672,26 +674,41 @@ async function launchPixelQrScan() {
   }
 
   await renderPixelStyledQr(pixelQrCanvas, res.qrimg);
-  if (qrScanStatus) qrScanStatus.textContent = "等待手机网易云音乐扫码...";
+  if (qrScanStatus) qrScanStatus.textContent = "[801] 等待手机网易云音乐扫码...";
 
   qrPollTimer = setInterval(async () => {
-    const st = await musicPlayer.checkNeteaseQrStatus(res.apiBase, res.key);
-    if (st.code === 800) {
-      stopQrPoll();
-      if (qrScanStatus) qrScanStatus.textContent = "二维码已过期，请点击下方「刷新二维码」";
-    } else if (st.code === 802) {
-      if (qrScanStatus) qrScanStatus.textContent = "✓ 已扫码，请在手机上点击确认登录...";
-    } else if (st.code === 803 && st.ok) {
-      stopQrPoll();
-      closeQrModal();
-      vinyl.setPlaying(true);
-      if (musicStatusMsg) {
-        musicStatusMsg.textContent = `欢迎 ${st.accountName || "网易云用户"} · 已自动识别 ${(st.playlists || []).length} 个歌单！`;
+    if (qrPollBusy) return;
+    qrPollBusy = true;
+    try {
+      const st = await musicPlayer.checkNeteaseQrStatus(res.apiBase, res.key);
+      if (st.code === 800) {
+        stopQrPoll();
+        if (qrScanStatus) qrScanStatus.textContent = "[800] 二维码已过期，请点击「刷新二维码」";
+      } else if (st.code === 801) {
+        if (qrScanStatus) qrScanStatus.textContent = "[801] 等待手机网易云音乐扫码...";
+      } else if (st.code === 802) {
+        if (qrScanStatus) qrScanStatus.textContent = "[802] ✓ 已扫码！请在手机上点击「确认登录」";
+      } else if (st.code === 803) {
+        // Immediately stop polling so we never re-poll an already consumed QR key!
+        stopQrPoll();
+        if (qrScanStatus) qrScanStatus.textContent = "[803] ✓ 授权成功！正在读取你的账号与歌单...";
+        const done = await musicPlayer.completeNeteaseQrLogin(res.apiBase, st.cookie);
+        closeQrModal();
+        vinyl.setPlaying(true);
+        if (musicStatusMsg) {
+          musicStatusMsg.textContent = done.ok
+            ? `欢迎 ${done.accountName || "网易云用户"} · 已自动识别 ${(done.playlists || []).length} 个歌单！`
+            : "已扫码确认，但公共节点未返回歌单，可直接粘贴你的网易云主页链接/歌单ID一键读取";
+        }
+        renderUserPlaylists();
+        syncVinylHud();
+      } else if (st.code === -1) {
+        if (qrScanStatus) qrScanStatus.textContent = st.message;
       }
-      renderUserPlaylists();
-      syncVinylHud();
+    } finally {
+      qrPollBusy = false;
     }
-  }, 2200);
+  }, 1800);
 }
 
 btnMusicQr?.addEventListener("click", launchPixelQrScan);
@@ -755,6 +772,7 @@ btnMusicConnect?.addEventListener("click", async () => {
         res.message ||
         `已连接${selectedMusicPlatform === "qq" ? "QQ音乐" : "网易云音乐"} · 同步 ${res.count} 首曲目`;
     }
+    renderUserPlaylists();
     syncVinylHud();
   } else if (musicStatusMsg) {
     musicStatusMsg.textContent = res.error || "连接失败，请检查歌单 ID";
