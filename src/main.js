@@ -212,6 +212,43 @@ cabinet.addCartridgesToScene(scene);
 const vinyl = new VinylTurntable(materials);
 scene.add(vinyl.root);
 
+// Compute responsive mobile camera framing so the console fills ~92% of phone width
+// AND smoothly zooms into a much larger LCD screen while playing Tetris/Snake on mobile!
+function getMobileCameraGoal(focusGameScreen = false) {
+  const aspect = Math.max(0.38, window.innerWidth / Math.max(1, window.innerHeight));
+  const fov = 36;
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+
+  if (focusGameScreen) {
+    // Zoom cleanly onto the upper LCD screen (~2.15 wide) so the game screen is huge & readable above the touch bar!
+    const targetVisibleW = 2.18;
+    const hVis = Math.max(3.6, targetVisibleW / aspect);
+    const z = THREE.MathUtils.clamp((hVis / 2) / tanHalf + 0.35, 6.2, 8.2);
+    return {
+      pos: new THREE.Vector3(0.0, 2.58, z),
+      target: new THREE.Vector3(0.0, 2.38, 0.25),
+    };
+  }
+
+  // Full console hero framing (~92% screen width on portrait phones)
+  const targetVisibleW = 2.74;
+  const hVis = Math.max(4.7, targetVisibleW / aspect);
+  const z = THREE.MathUtils.clamp((hVis / 2) / tanHalf + 0.2, 7.8, 9.6);
+  return {
+    pos: new THREE.Vector3(0.0, 2.26, z),
+    target: new THREE.Vector3(0.0, 2.02, 0.15),
+  };
+}
+
+let lastMobileGameFocus = false;
+function syncMobileGameCamera() {
+  if (!isMobileViewport()) return;
+  const wantFocus = Boolean(screen.isGameActive);
+  if (wantFocus === lastMobileGameFocus) return;
+  lastMobileGameFocus = wantFocus;
+  activeCamGoal = getMobileCameraGoal(wantFocus);
+}
+
 // Responsive Mobile Mode: Console is the SOLE centerpiece (hides vinyl & 3D rack; uses right drawer!)
 // Desktop (> 768px) remains 100% untouched!
 let lastMobileState = null;
@@ -226,13 +263,16 @@ function applyResponsiveSceneMode(force = false) {
   if (mobile) {
     if (cabinet.pulledCart) cabinet.returnToRack(cabinet.pulledCart, true);
     if (vinyl.isPopped) vinyl.togglePop();
+    lastMobileGameFocus = Boolean(screen.isGameActive);
+    const goal = getMobileCameraGoal(lastMobileGameFocus);
     camera.fov = 36;
-    camera.position.set(0.0, 2.35, 10.6);
-    controls.target.set(0.0, 1.98, 0.15);
+    camera.position.copy(goal.pos);
+    controls.target.copy(goal.target);
     camera.updateProjectionMatrix();
     controls.update();
   } else {
     closeMobileDrawer();
+    lastMobileGameFocus = false;
     camera.fov = 34;
     camera.position.copy(CAM_PRESETS.studio.pos);
     controls.target.copy(CAM_PRESETS.studio.target);
@@ -304,6 +344,9 @@ function syncHudState() {
     pill.classList.toggle("pulled", cart && cart.state === "pulled_out");
     pill.classList.toggle("loaded", cart && (cart.state === "inserted" || cart.state === "inserting"));
   });
+
+  // Smoothly zoom into a larger LCD screen on mobile when playing Tetris/Snake!
+  syncMobileGameCamera();
 }
 
 function syncTelemetry() {
@@ -960,8 +1003,34 @@ function renderMobileDrawerList() {
         screen.updateCartData(cart.data);
       });
 
+      const urlInp = document.createElement("input");
+      urlInp.className = "field-input field-input-sm";
+      urlInp.type = "url";
+      urlInp.maxLength = 240;
+      urlInp.placeholder = "粘贴网页链接（按胶囊键跳转）...";
+      urlInp.value = cart.data.url || "";
+      urlInp.addEventListener("input", () => {
+        const newUrl = urlInp.value.trim();
+        const prevUrl = cart.data.url || "";
+        cart.data.url = newUrl;
+        if (newUrl && newUrl !== prevUrl && !cart.data.title.trim()) {
+          const guessed = extractWebpageName(newUrl);
+          if (guessed) {
+            cart.data.title = guessed;
+            inp.value = guessed;
+            const tEl = main.querySelector(".m-cart-title");
+            tEl.textContent = guessed;
+            tEl.classList.remove("empty");
+          }
+        }
+        cabinet.refreshSticker(cart);
+        screen.updateCartData(cart.data);
+        syncHudState();
+      });
+
       editor.appendChild(inp);
       editor.appendChild(tagInp);
+      editor.appendChild(urlInp);
     }
 
     item.appendChild(editor);
@@ -1248,8 +1317,8 @@ window.addEventListener("pointerup", () => {
         // Clean click on the 3D console while a cartridge is pulled out -> insert it!
         cabinet.insertCartridge(cabinet.pulledCart);
         syncHudState();
-      } else if (clickedConsoleBody && screen.state === "tetris_play") {
-        // Clean tap on the console body/screen during Tetris -> rotate piece 90°!
+      } else if (!isMobileViewport() && clickedConsoleBody && screen.state === "tetris_play") {
+        // Desktop-only convenience tap; disabled on mobile to prevent accidental block rotations!
         screen.rotatePiece();
         sound.playMechanicalDetent(false);
       } else if (!clickedConsoleBody) {

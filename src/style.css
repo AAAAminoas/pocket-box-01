@@ -1894,7 +1894,7 @@ body {
 
   .eject-bar {
     top: auto;
-    bottom: 18px;
+    bottom: 80px;
     padding: 6px 10px;
     font-size: 12px;
   }
@@ -2120,6 +2120,8 @@ body {
     box-shadow: 4px 4px 0 var(--black);
     padding: 8px;
     touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   .mobile-tetris-bar.hidden {
