@@ -178,6 +178,7 @@ export class VinylTurntable {
     this.recordIndex = 0;
     this.isPopped = false; // When true, ENTIRE turntable box + vinyl stands upright facing the screen!
     this.isPlaying = true; // Play / Pause state controlled by the Red Q-Bounce Triangle Button!
+    this.isScrubbing = false; // True while user grabs & rotates the 3D vinyl disc to scrub song progress!
     this.spinSpeed = 1.65;
     this.currentSpeed = 1.65;
 
@@ -576,6 +577,16 @@ export class VinylTurntable {
     this.labelTex.needsUpdate = true;
   }
 
+  getDiscCenterWorldPos(target = new THREE.Vector3()) {
+    this.discGroup.updateMatrixWorld(true);
+    return this.discGroup.getWorldPosition(target);
+  }
+
+  // Direct DJ vinyl grab-and-spin rotation!
+  applyScrubRotation(dAngle) {
+    this.discGroup.rotation.y += dAngle;
+  }
+
   update(dt) {
     const step = Math.min(dt, 0.033);
 
@@ -584,11 +595,13 @@ export class VinylTurntable {
     this.outerRingMat.color.lerp(this.targetOuterRingColor, colorAlpha);
     this.vinylMat.color.lerp(this.targetDiscColor, colorAlpha);
 
-    // Spin continuously when playing; smoothly decelerate to 0 RPM when paused!
-    const targetSpeed = !this.isPlaying ? 0.0 : this.isPopped ? 0.55 : this.spinSpeed;
-    this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, step * 5.5);
-    if (Math.abs(this.currentSpeed) > 0.001) {
-      this.discGroup.rotation.y -= this.currentSpeed * step;
+    // Spin continuously when playing (pause auto-spin while user is grabbing & scrubbing the vinyl!)
+    if (!this.isScrubbing) {
+      const targetSpeed = !this.isPlaying ? 0.0 : this.isPopped ? 0.55 : this.spinSpeed;
+      this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, step * 5.5);
+      if (Math.abs(this.currentSpeed) > 0.001) {
+        this.discGroup.rotation.y -= this.currentSpeed * step;
+      }
     }
 
     // 1. Underdamped Q-bounce spring for standing the ENTIRE turntable box upright facing the screen!

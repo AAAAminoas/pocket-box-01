@@ -524,6 +524,8 @@ export class MusicAccountPlayer {
 
     this.currentCoverSource = null;
     this.currentTheme = { hex: 0x002fa7, css: "#002fa7" };
+    this.virtualTime = 0;
+    this.virtualDuration = 180;
 
     this.synth = new TurntableSynthEngine();
     this.synth.setVolume(this.volume);
@@ -1111,6 +1113,8 @@ export class MusicAccountPlayer {
     // 2. Start real audible playback (fetch fresh HTTPS song URL on-demand for NetEase tracks!)
     this.audio.pause();
     this.synth.stop();
+    this.virtualTime = 0;
+    this.virtualDuration = 180;
 
     let playUrl = track.audioUrl ? track.audioUrl.replace(/^http:\/\//i, "https://") : "";
     if (track.platform === "netease" && /^\d+$/.test(String(track.id || ""))) {
@@ -1206,6 +1210,54 @@ export class MusicAccountPlayer {
 
   togglePlay() {
     return this.setPlaying(!this.isPlaying);
+  }
+
+  // Advance virtual timeline smoothly when playing built-in/synth groove
+  tickProgress(dt) {
+    if (!this.isPlaying) return;
+    const hasRealAudio =
+      Boolean(this.audio.src) &&
+      Number.isFinite(this.audio.duration) &&
+      this.audio.duration > 0 &&
+      this.audioMode === "stream";
+    if (!hasRealAudio) {
+      this.virtualTime = (this.virtualTime + dt) % this.virtualDuration;
+    }
+  }
+
+  getProgress() {
+    const hasRealAudio =
+      Boolean(this.audio.src) &&
+      Number.isFinite(this.audio.duration) &&
+      this.audio.duration > 0 &&
+      this.audioMode !== "synth";
+    if (hasRealAudio) {
+      const dur = this.audio.duration;
+      const cur = Math.max(0, Math.min(dur, this.audio.currentTime || 0));
+      return { currentTime: cur, duration: dur, ratio: dur > 0 ? cur / dur : 0 };
+    }
+    const dur = this.virtualDuration;
+    const cur = Math.max(0, Math.min(dur, this.virtualTime));
+    return { currentTime: cur, duration: dur, ratio: dur > 0 ? cur / dur : 0 };
+  }
+
+  seekTo(seconds) {
+    const { duration } = this.getProgress();
+    const clamped = Math.max(0, Math.min(duration > 0 ? duration - 0.1 : 0, seconds));
+    this.virtualTime = clamped;
+    if (this.audio.src && Number.isFinite(this.audio.duration) && this.audio.duration > 0) {
+      try {
+        this.audio.currentTime = clamped;
+      } catch {
+        // ignore if media not seekable yet
+      }
+    }
+    return this.getProgress();
+  }
+
+  seekBy(deltaSeconds) {
+    const { currentTime } = this.getProgress();
+    return this.seekTo(currentTime + deltaSeconds);
   }
 }
 

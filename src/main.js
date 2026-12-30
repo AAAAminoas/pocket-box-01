@@ -231,6 +231,12 @@ function applyResponsiveSceneMode(force = false) {
     controls.target.set(0.0, 1.98, 0.15);
     camera.updateProjectionMatrix();
     controls.update();
+
+  // Keep live vinyl progress bar smoothly advancing every frame!
+  musicPlayer.tickProgress(dt);
+  if (!isDraggingProgressBar && !vinyl.isScrubbing) {
+    updateVinylProgressBar();
+  }
   } else {
     closeMobileDrawer();
     camera.fov = 34;
@@ -238,6 +244,12 @@ function applyResponsiveSceneMode(force = false) {
     controls.target.copy(CAM_PRESETS.studio.target);
     camera.updateProjectionMatrix();
     controls.update();
+
+  // Keep live vinyl progress bar smoothly advancing every frame!
+  musicPlayer.tickProgress(dt);
+  if (!isDraggingProgressBar && !vinyl.isScrubbing) {
+    updateVinylProgressBar();
+  }
   }
 }
 
@@ -410,6 +422,60 @@ const musicAudioMode = document.getElementById("music-audio-mode");
 const btnMusicLocal = document.getElementById("btn-music-local");
 const musicLocalFile = document.getElementById("music-local-file");
 
+// Vinyl Playback Progress & DJ Scrubbing Bar elements
+const vinylProgressHud = document.getElementById("vinyl-progress-hud");
+const vpDot = document.getElementById("vp-dot");
+const vpTrack = document.getElementById("vp-track");
+const vpScrubTag = document.getElementById("vp-scrub-tag");
+const vpCur = document.getElementById("vp-cur");
+const vpDur = document.getElementById("vp-dur");
+const vpTrackRail = document.getElementById("vp-track-rail");
+const vpTrackFill = document.getElementById("vp-track-fill");
+const vpTrackThumb = document.getElementById("vp-track-thumb");
+
+function formatTimeMMSS(seconds) {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function updateVinylProgressBar() {
+  if (!vpTrackFill || !vpTrackThumb) return;
+  const { currentTime, duration, ratio } = musicPlayer.getProgress();
+  const pct = `${(Math.max(0, Math.min(1, ratio)) * 100).toFixed(2)}%`;
+  vpTrackFill.style.width = pct;
+  vpTrackThumb.style.left = pct;
+  if (vpCur) vpCur.textContent = formatTimeMMSS(currentTime);
+  if (vpDur) vpDur.textContent = formatTimeMMSS(duration);
+}
+
+// Direct click/drag scrubbing on the progress bar (also spins the 3D vinyl disc in sync!)
+let isDraggingProgressBar = false;
+function scrubProgressBarFromEvent(e) {
+  if (!vpTrackRail) return;
+  const rect = vpTrackRail.getBoundingClientRect();
+  const ratio = THREE.MathUtils.clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+  const prev = musicPlayer.getProgress();
+  const targetSec = ratio * prev.duration;
+  const deltaSec = targetSec - prev.currentTime;
+  musicPlayer.seekTo(targetSec);
+  // Spin the 3D vinyl proportionally to the progress bar seek!
+  vinyl.applyScrubRotation(-(deltaSec / 24) * Math.PI * 2);
+  updateVinylProgressBar();
+}
+
+vpTrackRail?.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  isDraggingProgressBar = true;
+  vinyl.isScrubbing = true;
+  vinylProgressHud?.classList.add("scrubbing");
+  vpScrubTag?.classList.remove("hidden");
+  scrubProgressBarFromEvent(e);
+  sound.playMechanicalDetent(true);
+});
+
 // Render any QR data URL into a crisp 100%-scannable retro pixel-art canvas (ivory + charcoal + Klein/Red corners!)
 function drawPixelLoadingPattern(canvas) {
   if (!canvas) return;
@@ -546,6 +612,9 @@ function syncVinylHud() {
     }
     if (musicColorSwatch) musicColorSwatch.style.background = musicPlayer.currentTheme.css;
     if (musicColorHex) musicColorHex.textContent = musicPlayer.currentTheme.css.toUpperCase();
+    if (vpDot) vpDot.style.background = musicPlayer.currentTheme.css;
+    if (vpTrack) vpTrack.textContent = track.title;
+    if (vpTrackFill) vpTrackFill.style.background = musicPlayer.currentTheme.css;
     drawCoverThumb(musicPlayer.currentCoverSource);
     btnMusicDisconnect?.classList.remove("hidden");
   } else {
@@ -563,6 +632,9 @@ function syncVinylHud() {
     if (musicNowSub) musicNowSub.textContent = "连接后将实时同步专辑封面并提取外圈主题色";
     if (musicColorSwatch) musicColorSwatch.style.background = localHex;
     if (musicColorHex) musicColorHex.textContent = localHex.toUpperCase();
+    if (vpDot) vpDot.style.background = localHex;
+    if (vpTrack) vpTrack.textContent = vinyl.currentRecord.name;
+    if (vpTrackFill) vpTrackFill.style.background = localHex;
     drawCoverThumb(null);
     btnMusicDisconnect?.classList.add("hidden");
   }
@@ -979,6 +1051,15 @@ let consoleDragLast = { x: 0, y: 0 };
 let consoleDragMoved = false;
 let clickedConsoleBody = false;
 
+// 3D Vinyl DJ Grab-and-Spin Scrubbing state
+let isHoldingVinyl = false;
+let vinylDragStart = { x: 0, y: 0 };
+let vinylDragMoved = false;
+let vinylCenterScreen = { x: 0, y: 0 };
+let vinylLastAngle = 0;
+let vinylTickAccum = 0;
+const vinylCenterWorld = new THREE.Vector3();
+
 function updatePointer(e) {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1033,8 +1114,21 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     musicPlayer.setPlaying(nowPlaying);
     syncVinylHud();
   } else if (meta.type === "vinyl") {
-    vinyl.togglePop();
-    syncVinylHud();
+    // Prepare DJ grab-and-spin scrubbing; if released without dragging, behaves as click-to-pop!
+    isHoldingVinyl = true;
+    vinylDragMoved = false;
+    vinylDragStart = { x: e.clientX, y: e.clientY };
+    vinylTickAccum = 0;
+
+    vinyl.getDiscCenterWorldPos(vinylCenterWorld);
+    vinylCenterWorld.project(camera);
+    vinylCenterScreen.x = (vinylCenterWorld.x * 0.5 + 0.5) * window.innerWidth;
+    vinylCenterScreen.y = (-vinylCenterWorld.y * 0.5 + 0.5) * window.innerHeight;
+    vinylLastAngle = Math.atan2(
+      e.clientY - vinylCenterScreen.y,
+      e.clientX - vinylCenterScreen.x
+    );
+    wrap.classList.add("dragging");
   } else if (meta.type === "cartridge") {
     const cart = meta.cart;
     if (cart.state === "in_rack") {
@@ -1061,6 +1155,43 @@ window.addEventListener("pointermove", (e) => {
   const nx = (e.clientX / window.innerWidth) * 2 - 1;
   const ny = -(e.clientY / window.innerHeight) * 2 + 1;
   rakingTargetPos.set(nx * 4.8 + 0.4, ny * 2.8 + 3.2, 4.6);
+
+  if (isDraggingProgressBar) {
+    scrubProgressBarFromEvent(e);
+    return;
+  }
+
+  if (isHoldingVinyl) {
+    if (!vinylDragMoved && Math.hypot(e.clientX - vinylDragStart.x, e.clientY - vinylDragStart.y) > 5) {
+      vinylDragMoved = true;
+      vinyl.isScrubbing = true;
+      vinylProgressHud?.classList.add("scrubbing");
+      vpScrubTag?.classList.remove("hidden");
+    }
+    if (vinylDragMoved) {
+      const curAngle = Math.atan2(
+        e.clientY - vinylCenterScreen.y,
+        e.clientX - vinylCenterScreen.x
+      );
+      let dAngle = curAngle - vinylLastAngle;
+      if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+      if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+      vinylLastAngle = curAngle;
+
+      // Clockwise screen drag (dAngle > 0) spins vinyl clockwise & seeks song forward; counter-clockwise rewinds!
+      vinyl.applyScrubRotation(-dAngle);
+      const secPerFullSpin = 24;
+      musicPlayer.seekBy((dAngle / (Math.PI * 2)) * secPerFullSpin);
+      updateVinylProgressBar();
+
+      vinylTickAccum += Math.abs(dAngle);
+      if (vinylTickAccum >= 0.42) {
+        vinylTickAccum = 0;
+        sound.playMechanicalDetent(true);
+      }
+    }
+    return;
+  }
 
   if (isDraggingConsole) {
     const dx = e.clientX - consoleDragLast.x;
@@ -1102,6 +1233,27 @@ window.addEventListener("pointermove", (e) => {
 });
 
 window.addEventListener("pointerup", () => {
+  if (isDraggingProgressBar) {
+    isDraggingProgressBar = false;
+    vinyl.isScrubbing = false;
+    vinylProgressHud?.classList.remove("scrubbing");
+    vpScrubTag?.classList.add("hidden");
+  }
+
+  if (isHoldingVinyl) {
+    isHoldingVinyl = false;
+    vinyl.isScrubbing = false;
+    vinylProgressHud?.classList.remove("scrubbing");
+    vpScrubTag?.classList.add("hidden");
+    wrap.classList.remove("dragging");
+    if (!vinylDragMoved) {
+      // Clean click on the vinyl without dragging -> toggle upright pop-up showcase!
+      vinyl.togglePop();
+      syncVinylHud();
+    }
+    vinylDragMoved = false;
+  }
+
   if (isDraggingConsole) {
     if (!consoleDragMoved) {
       if (clickedConsoleBody && cabinet.pulledCart) {
@@ -1275,6 +1427,12 @@ function animate() {
   }
 
   controls.update();
+
+  // Keep live vinyl progress bar smoothly advancing every frame!
+  musicPlayer.tickProgress(dt);
+  if (!isDraggingProgressBar && !vinyl.isScrubbing) {
+    updateVinylProgressBar();
+  }
 
   // Feed camera orbit angular velocity into the braided lanyard pendulum so turning gently whips it!
   const curAz = controls.getAzimuthalAngle();

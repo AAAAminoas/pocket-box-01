@@ -1040,6 +1040,116 @@ body {
   background: #0044dd;
 }
 
+/* Live Vinyl Playback Progress & DJ Scrubbing Bar */
+.vinyl-progress-hud {
+  position: fixed;
+  left: 24px;
+  bottom: 274px;
+  width: 256px;
+  background: rgba(250, 248, 242, 0.94);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 7px 10px 6px;
+  z-index: 26;
+  font-family: "ZpixFallback", monospace;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.vinyl-progress-hud.scrubbing {
+  border-color: var(--red);
+  box-shadow: 4px 4px 0 var(--red);
+}
+
+.vp-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.vp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--klein);
+  border: 1.5px solid var(--black);
+  flex-shrink: 0;
+  transition: background-color 0.3s ease;
+}
+
+.vp-track {
+  flex: 1;
+  font-size: 11px;
+  color: var(--black);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vp-scrub-tag {
+  font-size: 10px;
+  background: var(--red);
+  color: var(--white);
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+.vp-scrub-tag.hidden {
+  display: none;
+}
+
+.vp-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vp-time {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: var(--black);
+  min-width: 34px;
+  text-align: center;
+}
+
+.vp-track-rail {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  background: var(--beige);
+  border: 2px solid var(--black);
+  cursor: pointer;
+}
+
+.vp-track-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: var(--klein);
+  transition: background-color 0.3s ease;
+}
+
+.vp-track-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 10px;
+  height: 14px;
+  background: var(--white);
+  border: 2px solid var(--black);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.vp-hint {
+  margin-top: 4px;
+  font-size: 10px;
+  color: #6e6658;
+  letter-spacing: 0.02em;
+}
+
 /* Top-Right Music Account Trigger Pill */
 .music-link-btn {
   font-family: "ZpixFallback", var(--font-pixel);
@@ -1740,6 +1850,7 @@ body {
   .cam-switcher,
   .hud-dock,
   .vinyl-switcher,
+  .vinyl-progress-hud,
   .music-link-btn,
   .cart-card {
     display: none !important;

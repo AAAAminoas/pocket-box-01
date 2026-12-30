@@ -318,6 +318,24 @@
     <button class="vinyl-drop-btn" id="btn-vinyl-drop" title="Drop onto platter">▼ PLAY</button>
   </div>
 
+  <!-- Live Vinyl Progress & DJ Scrubbing Bar (shows real-time playback & responds to spinning the 3D vinyl!) -->
+  <div class="vinyl-progress-hud" id="vinyl-progress-hud" aria-label="Vinyl Playback Progress">
+    <div class="vp-top-row">
+      <span class="vp-dot" id="vp-dot"></span>
+      <span class="vp-track" id="vp-track">01 · KLEIN GROOVE</span>
+      <span class="vp-scrub-tag hidden" id="vp-scrub-tag">↻ 搓碟调进度</span>
+    </div>
+    <div class="vp-bar-row">
+      <span class="vp-time" id="vp-cur">00:00</span>
+      <div class="vp-track-rail" id="vp-track-rail" title="拖拽进度条或直接抓着黑胶旋转调节进度">
+        <div class="vp-track-fill" id="vp-track-fill"></div>
+        <div class="vp-track-thumb" id="vp-track-thumb"></div>
+      </div>
+      <span class="vp-time" id="vp-dur">03:00</span>
+    </div>
+    <div class="vp-hint">抓着黑胶旋转 或 拖拽进度条调节进度</div>
+  </div>
+
   <!-- Music Account Connector Modal (NetEase Cloud Music & QQ Music) -->
   <div class="music-modal-backdrop hidden" id="music-modal-backdrop">
     <div class="music-modal" id="music-modal" role="dialog" aria-label="Music Account Connector">
