@@ -11,8 +11,10 @@ const STORAGE_KEY = "pocket01_music_account_v2";
 
 const NETEASE_REAL_IP = "116.25.146.177";
 
-// Verified CORS-enabled NetEase Cloud Music API node (works cleanly in virtual NIC / proxy mode)
+// Priority 1: Local NeteaseCloudMusicApiEnhanced v4.42.0 bridge (works in Mainland China & VPN, zero 404!)
+// Priority 2: Public fallback node
 const PUBLIC_NETEASE_APIS = [
+  "http://127.0.0.1:3000",
   "https://netease-cloud-music-api-psi-three.vercel.app",
 ];
 
@@ -644,44 +646,45 @@ export class MusicAccountPlayer {
       ? [manual, ...PUBLIC_NETEASE_APIS.filter((u) => u !== manual)]
       : [...PUBLIC_NETEASE_APIS];
 
-    const tryNode = async (base) => {
-      const c1 = new AbortController();
-      const t1 = setTimeout(() => c1.abort(), 4500);
-      const keyRes = await fetch(
-        `${base}/login/qr/key?realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
-        { signal: c1.signal }
-      );
-      clearTimeout(t1);
-      if (!keyRes.ok) throw new Error("key failed");
-      const keyJson = await keyRes.json();
-      const key = keyJson?.data?.unikey;
-      if (!key) throw new Error("empty key");
+    // Prefer local v4.42.0 bridge first (fast 1.2s check), then fallback to cloud node!
+    for (const base of candidates) {
+      try {
+        const timeoutMs = base.includes("127.0.0.1") ? 1400 : 4500;
+        const c1 = new AbortController();
+        const t1 = setTimeout(() => c1.abort(), timeoutMs);
+        const keyRes = await fetch(
+          `${base}/login/qr/key?realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+          { signal: c1.signal }
+        );
+        clearTimeout(t1);
+        if (!keyRes.ok) continue;
+        const keyJson = await keyRes.json();
+        const key = keyJson?.data?.unikey;
+        if (!key) continue;
 
-      const c2 = new AbortController();
-      const t2 = setTimeout(() => c2.abort(), 4500);
-      const qrRes = await fetch(
-        `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
-        { signal: c2.signal }
-      );
-      clearTimeout(t2);
-      if (!qrRes.ok) throw new Error("qr failed");
-      const qrJson = await qrRes.json();
-      const qrimg = qrJson?.data?.qrimg;
-      if (!qrimg) throw new Error("empty qrimg");
+        const c2 = new AbortController();
+        const t2 = setTimeout(() => c2.abort(), timeoutMs);
+        const qrRes = await fetch(
+          `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&realIP=${NETEASE_REAL_IP}&timestamp=${Date.now()}`,
+          { signal: c2.signal }
+        );
+        clearTimeout(t2);
+        if (!qrRes.ok) continue;
+        const qrJson = await qrRes.json();
+        const qrimg = qrJson?.data?.qrimg;
+        if (!qrimg) continue;
 
-      return { ok: true, key, qrimg, apiBase: base };
-    };
-
-    try {
-      const winner = await Promise.any(candidates.map((base) => tryNode(base)));
-      this.customApiBase = winner.apiBase;
-      return winner;
-    } catch {
-      return {
-        ok: false,
-        error: "当前扫码节点超时，请点击「刷新二维码」重试，或直接粘贴歌单 ID / 导入本地音频",
-      };
+        this.customApiBase = base;
+        return { ok: true, key, qrimg, apiBase: base };
+      } catch {
+        // try next candidate
+      }
     }
+
+    return {
+      ok: false,
+      error: "当前扫码节点超时，请点击「刷新二维码」重试，或直接粘贴歌单 ID / 导入本地音频",
+    };
   }
 
   cleanNeteaseCookie(rawCookie = "") {

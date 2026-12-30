@@ -2,3 +2,5 @@ node_modules
 dist
 .DS_Store
 *.log
+
+music-bridge/node_modules/
