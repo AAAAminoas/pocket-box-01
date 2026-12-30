@@ -231,12 +231,6 @@ function applyResponsiveSceneMode(force = false) {
     controls.target.set(0.0, 1.98, 0.15);
     camera.updateProjectionMatrix();
     controls.update();
-
-  // Keep live vinyl progress bar smoothly advancing every frame!
-  musicPlayer.tickProgress(dt);
-  if (!isDraggingProgressBar && !vinyl.isScrubbing) {
-    updateVinylProgressBar();
-  }
   } else {
     closeMobileDrawer();
     camera.fov = 34;
@@ -244,12 +238,6 @@ function applyResponsiveSceneMode(force = false) {
     controls.target.copy(CAM_PRESETS.studio.target);
     camera.updateProjectionMatrix();
     controls.update();
-
-  // Keep live vinyl progress bar smoothly advancing every frame!
-  musicPlayer.tickProgress(dt);
-  if (!isDraggingProgressBar && !vinyl.isScrubbing) {
-    updateVinylProgressBar();
-  }
   }
 }
 
