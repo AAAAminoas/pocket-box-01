@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { createMaterials, createStudioEnvironment } from "./materials.js";
 import { ConsoleScreen } from "./screen.js";
 import { RetroConsole } from "./console.js";
-import { CartridgeCabinet } from "./cabinet.js";
+import { CartridgeCabinet, extractWebpageName } from "./cabinet.js";
 import { VinylTurntable } from "./vinyl.js";
 import { sound } from "./sound.js";
 import { musicPlayer } from "./music.js";
@@ -48,6 +48,7 @@ const cartCard = document.getElementById("cart-card");
 const cartSlotBadge = document.getElementById("cart-slot-badge");
 const cartTitleInput = document.getElementById("cart-title-input");
 const cartTagInput = document.getElementById("cart-tag-input");
+const cartUrlInput = document.getElementById("cart-url-input");
 const cartDescInput = document.getElementById("cart-desc-input");
 const btnInsertCart = document.getElementById("btn-insert-cart");
 const btnPutbackCart = document.getElementById("btn-putback-cart");
@@ -261,6 +262,7 @@ function syncHudState() {
     cartSlotBadge.textContent = pulled.data.slotCode;
     if (document.activeElement !== cartTitleInput) cartTitleInput.value = pulled.data.title;
     if (document.activeElement !== cartTagInput) cartTagInput.value = pulled.data.tag;
+    if (cartUrlInput && document.activeElement !== cartUrlInput) cartUrlInput.value = pulled.data.url || "";
     if (document.activeElement !== cartDescInput) cartDescInput.value = pulled.data.desc;
   } else {
     cartCard.classList.add("hidden");
@@ -323,6 +325,19 @@ function handleCartInputEdit() {
   if (!pulled) return;
   pulled.data.title = cartTitleInput.value;
   pulled.data.tag = cartTagInput.value;
+  if (cartUrlInput) {
+    const newUrl = cartUrlInput.value.trim();
+    const prevUrl = pulled.data.url || "";
+    pulled.data.url = newUrl;
+    // Smart auto-extract webpage name when pasting a link into a blank cartridge!
+    if (newUrl && newUrl !== prevUrl && !pulled.data.title.trim()) {
+      const guessed = extractWebpageName(newUrl);
+      if (guessed) {
+        pulled.data.title = guessed;
+        cartTitleInput.value = guessed;
+      }
+    }
+  }
   pulled.data.desc = cartDescInput.value;
   cabinet.refreshSticker(pulled);
   screen.updateCartData(pulled.data);
@@ -331,6 +346,7 @@ function handleCartInputEdit() {
 
 cartTitleInput.addEventListener("input", handleCartInputEdit);
 cartTagInput.addEventListener("input", handleCartInputEdit);
+cartUrlInput?.addEventListener("input", handleCartInputEdit);
 cartDescInput.addEventListener("input", handleCartInputEdit);
 
 btnInsertCart.addEventListener("click", () => {
@@ -382,6 +398,51 @@ const musicStatusMsg = document.getElementById("music-status-msg");
 const btnMusicConnect = document.getElementById("btn-music-connect");
 const btnMusicDemo = document.getElementById("btn-music-demo");
 const btnMusicDisconnect = document.getElementById("btn-music-disconnect");
+const btnMusicQr = document.getElementById("btn-music-qr");
+const musicQrBox = document.getElementById("music-qr-box");
+const musicQrImg = document.getElementById("music-qr-img");
+const musicQrTip = document.getElementById("music-qr-tip");
+const musicUserPlaylists = document.getElementById("music-user-playlists");
+const musicVolumeSlider = document.getElementById("music-volume-slider");
+const musicAudioMode = document.getElementById("music-audio-mode");
+const btnMusicLocal = document.getElementById("btn-music-local");
+const musicLocalFile = document.getElementById("music-local-file");
+
+let qrPollTimer = null;
+function stopQrPoll() {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+}
+
+function renderUserPlaylists() {
+  if (!musicUserPlaylists) return;
+  const list = musicPlayer.userPlaylists || [];
+  if (list.length === 0) {
+    musicUserPlaylists.classList.add("hidden");
+    musicUserPlaylists.innerHTML = "";
+    return;
+  }
+  musicUserPlaylists.classList.remove("hidden");
+  musicUserPlaylists.innerHTML = "";
+  list.slice(0, 12).forEach((pl) => {
+    const btn = document.createElement("button");
+    btn.className = `pl-chip${pl.id === musicPlayer.playlistId ? " active" : ""}`;
+    btn.textContent = `${pl.name.slice(0, 10)} (${pl.count})`;
+    btn.addEventListener("click", async () => {
+      if (musicStatusMsg) musicStatusMsg.textContent = `正在载入歌单「${pl.name}」...`;
+      const res = await musicPlayer.loadNeteasePlaylistById(musicPlayer.customApiBase, pl.id);
+      if (res.ok && musicStatusMsg) {
+        vinyl.setPlaying(true);
+        musicStatusMsg.textContent = `已切换至「${pl.name}」(${res.count} 首)`;
+      }
+      renderUserPlaylists();
+      syncVinylHud();
+    });
+    musicUserPlaylists.appendChild(btn);
+  });
+}
 
 let selectedMusicPlatform = musicPlayer.platform === "qq" ? "qq" : "netease";
 
@@ -434,8 +495,8 @@ function syncVinylHud() {
     if (btnOpenMusic) btnOpenMusic.classList.add("connected");
     if (musicLinkDot) musicLinkDot.style.background = musicPlayer.currentTheme.css;
     if (musicLinkLabel) {
-      const short = track.title.length > 10 ? `${track.title.slice(0, 10)}…` : track.title;
-      musicLinkLabel.textContent = `${isQQ ? "QQ" : "网易云"} · ${short}`;
+      const short = track.title.length > 6 ? `${track.title.slice(0, 6)}…` : track.title;
+      musicLinkLabel.textContent = `${isQQ ? "QQ" : "网易云"}·${short}`;
     }
     if (musicNowTitle) musicNowTitle.textContent = `${track.title}`;
     if (musicNowSub) {
@@ -467,6 +528,17 @@ function syncVinylHud() {
   if (btnVinylDrop) {
     btnVinylDrop.textContent = vinyl.isPlaying ? "▼ PLAY" : "❚❚ PAUSED";
   }
+  if (musicAudioMode) {
+    if (!vinyl.isPlaying) {
+      musicAudioMode.textContent = "已暂停";
+    } else if (musicPlayer.audioMode === "stream") {
+      musicAudioMode.textContent = "原曲发声中";
+    } else if (musicPlayer.audioMode === "synth") {
+      musicAudioMode.textContent = "黑胶律动中";
+    } else {
+      musicAudioMode.textContent = "待播放";
+    }
+  }
 }
 
 musicPlayer.onChange((state) => {
@@ -492,8 +564,63 @@ function openMusicModal() {
 }
 
 function closeMusicModal() {
+  stopQrPoll();
   musicModalBackdrop?.classList.add("hidden");
 }
+
+btnMusicQr?.addEventListener("click", async () => {
+  stopQrPoll();
+  const apiBase = (musicApiInput?.value || "").trim();
+  if (musicStatusMsg) musicStatusMsg.textContent = "正在请求网易云登录二维码...";
+  const res = await musicPlayer.createNeteaseQrLogin(apiBase);
+  if (!res.ok) {
+    if (musicStatusMsg) musicStatusMsg.textContent = res.error;
+    return;
+  }
+  if (musicQrImg) musicQrImg.src = res.qrimg;
+  musicQrBox?.classList.remove("hidden");
+  if (musicQrTip) musicQrTip.textContent = "请用网易云音乐 App 扫码登录，登录后自动识别个人歌单";
+  if (musicStatusMsg) musicStatusMsg.textContent = "二维码已生成，等待扫码...";
+
+  qrPollTimer = setInterval(async () => {
+    const st = await musicPlayer.checkNeteaseQrStatus(res.apiBase, res.key);
+    if (st.code === 800) {
+      stopQrPoll();
+      if (musicQrTip) musicQrTip.textContent = "二维码已过期，请重新点击「扫码登录」";
+    } else if (st.code === 802) {
+      if (musicQrTip) musicQrTip.textContent = "已扫码，请在手机上点击确认登录...";
+    } else if (st.code === 803 && st.ok) {
+      stopQrPoll();
+      musicQrBox?.classList.add("hidden");
+      vinyl.setPlaying(true);
+      if (musicStatusMsg) {
+        musicStatusMsg.textContent = `欢迎 ${st.accountName || "网易云用户"} · 已自动识别 ${(st.playlists || []).length} 个歌单！`;
+      }
+      renderUserPlaylists();
+      syncVinylHud();
+    }
+  }, 2200);
+});
+
+musicVolumeSlider?.addEventListener("input", () => {
+  musicPlayer.setVolume(Number(musicVolumeSlider.value) / 100);
+});
+
+btnMusicLocal?.addEventListener("click", () => {
+  musicLocalFile?.click();
+});
+
+musicLocalFile?.addEventListener("change", async () => {
+  const files = musicLocalFile.files;
+  if (!files || files.length === 0) return;
+  const res = await musicPlayer.loadLocalAudioFiles(files);
+  if (res.ok) {
+    vinyl.setPlaying(true);
+    if (musicStatusMsg) musicStatusMsg.textContent = `已导入 ${res.count} 首本地音频并开始播放！`;
+    syncVinylHud();
+  }
+  musicLocalFile.value = "";
+});
 
 btnOpenMusic?.addEventListener("click", openMusicModal);
 btnVinylAccount?.addEventListener("click", openMusicModal);

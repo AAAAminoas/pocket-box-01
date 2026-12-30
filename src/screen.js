@@ -435,6 +435,12 @@ export class ConsoleScreen {
       } else if (this.state === "snake_pause") {
         this.state = "snake_play";
       }
+    } else if (this.state === "loaded" && this.cartData && (this.cartData.url || "").trim()) {
+      const rawUrl = this.cartData.url.trim();
+      const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      this.linkOpenFlash = 1.6;
+      sound.playCartridgeInsert();
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
     }
     this.render();
     return true;
@@ -453,6 +459,7 @@ export class ConsoleScreen {
     this.cartData = cartData;
     this.bootProgress = 0;
     this.loadedBannerTimer = 0;
+    this.linkOpenFlash = 0;
     this.cursorX = 0;
     this.cursorY = 0;
     this.material.emissiveIntensity = 0.72;
@@ -516,6 +523,9 @@ export class ConsoleScreen {
     this.time += dt;
     if (this.buttonFlash > 0) {
       this.buttonFlash = Math.max(0, this.buttonFlash - dt * 3.5);
+    }
+    if (this.linkOpenFlash > 0) {
+      this.linkOpenFlash = Math.max(0, this.linkOpenFlash - dt);
     }
     if (this.tetris.flashTimer > 0) {
       this.tetris.flashTimer = Math.max(0, this.tetris.flashTimer - dt);
@@ -643,7 +653,20 @@ export class ConsoleScreen {
     ctx.fillText(slotText, W - 18, 24);
 
     const rawTitle = (this.cartData?.title || "").trim();
-    const projectName = rawTitle.length > 0 ? rawTitle.toUpperCase() : "UNTITLED PROJECT";
+    const rawUrl = (this.cartData?.url || "").trim();
+    let fallbackUrlName = "";
+    if (rawUrl) {
+      try {
+        const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+        fallbackUrlName = u.hostname.replace(/^www\./i, "").toUpperCase();
+      } catch {
+        fallbackUrlName = rawUrl.slice(0, 22).toUpperCase();
+      }
+    }
+    const projectName =
+      rawTitle.length > 0
+        ? rawTitle.toUpperCase()
+        : fallbackUrlName || "UNTITLED PROJECT";
     const rawTag = (this.cartData?.tag || "").trim();
 
     if (this.state === "booting") {
@@ -698,7 +721,7 @@ export class ConsoleScreen {
 
       ctx.fillStyle = "#002fa7";
       ctx.font = `15px ${font}`;
-      ctx.fillText("PROJECT LOADED", W / 2, 148);
+      ctx.fillText(rawUrl ? "WEBPAGE LINK LOADED" : "PROJECT LOADED", W / 2, 148);
 
       ctx.fillStyle = "#16171a";
       const titleSize = projectName.length > 18 ? 22 : 28;
@@ -710,39 +733,74 @@ export class ConsoleScreen {
       ctx.fillText(
         this.cartData?.builtinGame
           ? "LAUNCHING GAME ROM..."
-          : rawTag
-            ? `[ ${rawTag.toUpperCase()} ]`
-            : "CARTRIDGE READY · PRESS CONTROLS",
+          : rawUrl
+            ? rawUrl.replace(/^https?:\/\//i, "").slice(0, 34)
+            : rawTag
+              ? `[ ${rawTag.toUpperCase()} ]`
+              : "CARTRIDGE READY · PRESS CONTROLS",
         W / 2,
         242
       );
 
-      const gridX = 48;
-      const gridY = 272;
-      const gridW = W - 96;
-      const gridH = 114;
-      ctx.fillStyle = "#e8e0cc";
-      ctx.fillRect(gridX, gridY, gridW, gridH);
-      ctx.strokeStyle = "#16171a";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(gridX, gridY, gridW, gridH);
+      if (rawUrl && !this.cartData?.builtinGame) {
+        // Dedicated Web Link Launch Callout Panel (press Orange Capsule Button / Enter to open!)
+        const boxX = 48;
+        const boxY = 272;
+        const boxW = W - 96;
+        const boxH = 114;
+        ctx.fillStyle = "#e8e0cc";
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeStyle = "#16171a";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
 
-      ctx.fillStyle = "rgba(0, 47, 167, 0.22)";
-      for (let gx = -4; gx <= 4; gx++) {
-        for (let gy = -2; gy <= 2; gy++) {
-          const px = W / 2 + gx * 38;
-          const py = gridY + gridH / 2 + gy * 20;
-          ctx.fillRect(px - 2, py - 2, 4, 4);
+        const activeBg =
+          this.linkOpenFlash > 0 ? "#189b5b" : blink ? "#f25c19" : "#002fa7";
+        ctx.fillStyle = activeBg;
+        ctx.fillRect(boxX + 26, boxY + 26, boxW - 52, 46);
+        ctx.strokeStyle = "#16171a";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(boxX + 26, boxY + 26, boxW - 52, 46);
+
+        ctx.fillStyle = "#faf8f3";
+        ctx.font = `18px ${font}`;
+        ctx.fillText(
+          this.linkOpenFlash > 0 ? "↗ OPENING WEBPAGE..." : "PRESS CAPSULE TO OPEN ↗",
+          W / 2,
+          boxY + 49
+        );
+
+        ctx.fillStyle = "#16171a";
+        ctx.font = `13px ${font}`;
+        ctx.fillText("ORANGE CAPSULE KEY / ENTER", W / 2, boxY + 94);
+      } else {
+        const gridX = 48;
+        const gridY = 272;
+        const gridW = W - 96;
+        const gridH = 114;
+        ctx.fillStyle = "#e8e0cc";
+        ctx.fillRect(gridX, gridY, gridW, gridH);
+        ctx.strokeStyle = "#16171a";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(gridX, gridY, gridW, gridH);
+
+        ctx.fillStyle = "rgba(0, 47, 167, 0.22)";
+        for (let gx = -4; gx <= 4; gx++) {
+          for (let gy = -2; gy <= 2; gy++) {
+            const px = W / 2 + gx * 38;
+            const py = gridY + gridH / 2 + gy * 20;
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+          }
         }
-      }
 
-      const sx = W / 2 + this.cursorX * 38;
-      const sy = gridY + gridH / 2 + this.cursorY * 20;
-      const pulse = this.buttonFlash > 0 ? 5 : 0;
-      ctx.fillStyle = this.buttonFlash > 0 ? "#d92626" : "#002fa7";
-      ctx.fillRect(sx - 9 - pulse / 2, sy - 9 - pulse / 2, 18 + pulse, 18 + pulse);
-      ctx.fillStyle = "#faf8f3";
-      ctx.fillRect(sx - 3, sy - 3, 6, 6);
+        const sx = W / 2 + this.cursorX * 38;
+        const sy = gridY + gridH / 2 + this.cursorY * 20;
+        const pulse = this.buttonFlash > 0 ? 5 : 0;
+        ctx.fillStyle = this.buttonFlash > 0 ? "#d92626" : "#002fa7";
+        ctx.fillRect(sx - 9 - pulse / 2, sy - 9 - pulse / 2, 18 + pulse, 18 + pulse);
+        ctx.fillStyle = "#faf8f3";
+        ctx.fillRect(sx - 3, sy - 3, 6, 6);
+      }
 
       ctx.fillStyle = "#16171a";
       ctx.textAlign = "left";

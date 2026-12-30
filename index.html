@@ -268,7 +268,19 @@
       </label>
 
       <label class="field-group">
-        <span class="field-label">03 / NOTES</span>
+        <span class="field-label">03 / WEB LINK (按胶囊键跳转)</span>
+        <input
+          type="url"
+          id="cart-url-input"
+          class="field-input field-input-sm"
+          maxlength="240"
+          placeholder="粘贴网页链接，如 https://bilibili.com ..."
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="field-group">
+        <span class="field-label">04 / NOTES</span>
         <textarea
           id="cart-desc-input"
           class="field-textarea"
@@ -337,15 +349,29 @@
         </label>
 
         <label class="field-group">
-          <span class="field-label">02 / 自建 API 服务地址（可选，用于登录态/VIP曲目）</span>
-          <input
-            type="text"
-            id="music-api-input"
-            class="field-input field-input-sm"
-            placeholder="留空使用公共接口，如 http://localhost:3000"
-            autocomplete="off"
-          />
+          <span class="field-label">02 / 自建 API 服务地址（用于网易云扫码登录自动读歌单/VIP原曲）</span>
+          <div class="music-api-row">
+            <input
+              type="text"
+              id="music-api-input"
+              class="field-input field-input-sm"
+              placeholder="如 http://localhost:3000 或 Vercel API 地址"
+              autocomplete="off"
+            />
+            <button class="btn-secondary music-qr-trigger" id="btn-music-qr" title="Generate NetEase QR Code">
+              扫码登录
+            </button>
+          </div>
         </label>
+
+        <!-- NetEase Cloud Music QR Login Box (appears when user clicks 扫码登录) -->
+        <div class="music-qr-box hidden" id="music-qr-box">
+          <img id="music-qr-img" alt="NetEase Login QR" />
+          <div class="music-qr-tip" id="music-qr-tip">请用网易云音乐 App 扫码登录，登录后自动读取个人歌单</div>
+        </div>
+
+        <!-- Auto-discovered user playlists after QR login -->
+        <div class="music-playlists-bar hidden" id="music-user-playlists"></div>
 
         <div class="music-now-preview" id="music-now-preview">
           <canvas class="music-cover-thumb" id="music-cover-thumb" width="56" height="56"></canvas>
@@ -357,6 +383,14 @@
             <span class="color-swatch" id="music-color-swatch"></span>
             <span class="color-hex" id="music-color-hex">#002FA7</span>
           </div>
+        </div>
+
+        <div class="music-vol-row">
+          <span class="field-label">VOL</span>
+          <input type="range" id="music-volume-slider" min="0" max="100" value="78" />
+          <span class="music-mode-pill" id="music-audio-mode">STANDBY</span>
+          <input type="file" id="music-local-file" accept="audio/*" multiple hidden />
+          <button class="btn-secondary music-local-btn" id="btn-music-local">+ 本地音频</button>
         </div>
 
         <div class="music-status-msg" id="music-status-msg"></div>

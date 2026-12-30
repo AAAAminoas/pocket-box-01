@@ -1,13 +1,15 @@
-// Music Account Connector (NetEase Cloud Music + QQ Music)
-// Supports real playlist/song syncing via public Meting APIs + custom local API bridge,
-// HTML5 audio playback with seamless vinyl ambient fallback, and real-time album cover
-// dominant theme-color extraction!
+// Music Account Connector (NetEase Cloud Music + QQ Music + QR Login + Local Audio)
+// Features:
+// 1. Real HTML5 <audio> playback for NetEase/QQ/Local streams + real audible Web Audio Lo-Fi groove fallback
+//    so the turntable ALWAYS produces real music that synchronously plays/pauses!
+// 2. NetEase Cloud Music QR-Code Login + automatic personal playlist discovery (via NeteaseCloudMusicApi)
+// 3. Direct NetEase / QQ Music playlist URL / ID / search sync (via Meting public APIs or custom API)
+// 4. Local MP3/FLAC/WAV/M4A file import
+// 5. Real-time circular album cover art + dominant theme-color extraction for the 3D vinyl outer ring
 
-const STORAGE_KEY = "pocket01_music_account_v1";
+const STORAGE_KEY = "pocket01_music_account_v2";
 
-// Curated starter playlists (with crisp procedural/CORS-safe cover artwork & distinct palettes)
-// so users can immediately test NetEase / QQ Music switching, spinning covers & outer-ring colors,
-// or paste their own real NetEase / QQ Music playlist ID / URL at any time!
+// Curated starter tracks with distinct musical progressions (so built-in/fallback tracks genuinely play audible music!)
 const PRESET_TRACKS = {
   netease: [
     {
@@ -15,40 +17,52 @@ const PRESET_TRACKS = {
       title: "晴天 · SUNNY DAY",
       artist: "周杰伦 · 叶惠美",
       platform: "netease",
-      audioUrl: "",
+      audioUrl: "https://music.163.com/song/media/outer/url?id=186016.mp3",
       coverUrl: "",
       artPalette: ["#1e4fa8", "#e8c468", "#d94f3d", "#f4f0e6"],
       artStyle: "sunburst",
+      bpm: 84,
+      chords: [[261.63, 329.63, 392.0], [196.0, 246.94, 293.66], [220.0, 261.63, 329.63], [174.61, 220.0, 261.63]],
+      melody: [392.0, 440.0, 523.25, 493.88, 392.0, 329.63, 349.23, 329.63],
     },
     {
       id: "ne-2",
       title: "夜曲 · NOCTURNE",
       artist: "周杰伦 · 十一月的萧邦",
       platform: "netease",
-      audioUrl: "",
+      audioUrl: "https://music.163.com/song/media/outer/url?id=185809.mp3",
       coverUrl: "",
       artPalette: ["#8f1d2c", "#d92626", "#1a171c", "#f3d5a5"],
       artStyle: "nocturne",
+      bpm: 78,
+      chords: [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [164.81, 207.65, 246.94]],
+      melody: [440.0, 493.88, 523.25, 440.0, 392.0, 349.23, 329.63, 293.66],
     },
     {
       id: "ne-3",
       title: "富士山下 · FUJI SNOW",
       artist: "陈奕迅 · What's Going On",
       platform: "netease",
-      audioUrl: "",
+      audioUrl: "https://music.163.com/song/media/outer/url?id=65766.mp3",
       coverUrl: "",
       artPalette: ["#2e6f95", "#8ecae6", "#f4f0e6", "#1b263b"],
       artStyle: "mountain",
+      bpm: 74,
+      chords: [[246.94, 293.66, 369.99], [196.0, 246.94, 293.66], [220.0, 277.18, 329.63], [146.83, 185.0, 220.0]],
+      melody: [369.99, 392.0, 440.0, 369.99, 329.63, 293.66, 329.63, 369.99],
     },
     {
       id: "ne-4",
       title: "落日飞车 · MY JINJI",
       artist: "Sunset Rollercoaster",
       platform: "netease",
-      audioUrl: "",
+      audioUrl: "https://music.163.com/song/media/outer/url?id=405599088.mp3",
       coverUrl: "",
       artPalette: ["#f25c19", "#ff9f1c", "#6a1b4d", "#faf0ca"],
       artStyle: "sunset",
+      bpm: 92,
+      chords: [[293.66, 349.23, 440.0, 523.25], [246.94, 293.66, 392.0, 440.0], [261.63, 329.63, 392.0, 493.88], [220.0, 261.63, 329.63, 392.0]],
+      melody: [523.25, 493.88, 440.0, 392.0, 440.0, 523.25, 587.33, 523.25],
     },
   ],
   qq: [
@@ -61,6 +75,9 @@ const PRESET_TRACKS = {
       coverUrl: "",
       artPalette: ["#189b5b", "#65c466", "#f4d35e", "#f4f0e6"],
       artStyle: "meadow",
+      bpm: 90,
+      chords: [[220.0, 277.18, 329.63], [164.81, 207.65, 246.94], [185.0, 220.0, 277.18], [146.83, 185.0, 220.0]],
+      melody: [440.0, 493.88, 554.37, 493.88, 440.0, 369.99, 329.63, 369.99],
     },
     {
       id: "qq-2",
@@ -71,6 +88,9 @@ const PRESET_TRACKS = {
       coverUrl: "",
       artPalette: ["#7b2cbf", "#e0569c", "#00b4d8", "#10002b"],
       artStyle: "cosmos",
+      bpm: 88,
+      chords: [[196.0, 233.08, 293.66], [155.56, 196.0, 233.08], [233.08, 293.66, 349.23], [174.61, 220.0, 261.63]],
+      melody: [392.0, 466.16, 523.25, 587.33, 523.25, 466.16, 392.0, 349.23],
     },
     {
       id: "qq-3",
@@ -81,6 +101,9 @@ const PRESET_TRACKS = {
       coverUrl: "",
       artPalette: ["#0055cc", "#00a8e8", "#f4f0e6", "#d92626"],
       artStyle: "ocean",
+      bpm: 80,
+      chords: [[174.61, 220.0, 261.63], [130.81, 164.81, 196.0], [146.83, 174.61, 220.0], [116.54, 146.83, 174.61]],
+      melody: [349.23, 392.0, 440.0, 523.25, 440.0, 392.0, 349.23, 293.66],
     },
     {
       id: "qq-4",
@@ -91,12 +114,162 @@ const PRESET_TRACKS = {
       coverUrl: "",
       artPalette: ["#eb5e95", "#ff8fab", "#0077b6", "#faf8f2"],
       artStyle: "pinkwave",
+      bpm: 96,
+      chords: [[261.63, 329.63, 392.0, 493.88], [220.0, 261.63, 329.63, 392.0], [174.61, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 392.0]],
+      melody: [523.25, 587.33, 659.25, 587.33, 523.25, 440.0, 392.0, 440.0],
     },
   ],
 };
 
+// Warm Lo-Fi Vinyl Web Audio Synthesizer
+// Ensures the turntable ALWAYS plays genuinely pleasant, audible music even when a song is VIP-locked or offline!
+class TurntableSynthEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.timer = null;
+    this.stepIdx = 0;
+    this.running = false;
+    this.volume = 0.65;
+    this.track = null;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      this.ctx = new AC();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.volume * 0.34;
+
+      // Warm low-pass vinyl tone filter
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = "lowpass";
+      this.filter.frequency.value = 1850;
+      this.filter.Q.value = 0.8;
+
+      this.filter.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.volume * 0.34, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  start(track) {
+    this.stop();
+    this.track = track || PRESET_TRACKS.netease[0];
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    this.running = true;
+    this.stepIdx = 0;
+    const bpm = this.track.bpm || 86;
+    const stepMs = Math.round((60 / bpm / 2) * 1000); // eighth-note groove
+
+    const tick = () => {
+      if (!this.running || !this.ctx) return;
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      this.playStep(this.stepIdx++);
+    };
+
+    tick();
+    this.timer = setInterval(tick, stepMs);
+  }
+
+  stop() {
+    this.running = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  playStep(step) {
+    const ctx = this.ctx;
+    if (!ctx || !this.filter) return;
+    const now = ctx.currentTime;
+
+    const chords = this.track?.chords || PRESET_TRACKS.netease[0].chords;
+    const melody = this.track?.melody || PRESET_TRACKS.netease[0].melody;
+    const chord = chords[Math.floor(step / 4) % chords.length];
+
+    // 1. Warm Rhodes-style electric piano chord every 4 steps
+    if (step % 4 === 0) {
+      chord.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.16 / chord.length, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 1.15);
+        osc.connect(g);
+        g.connect(this.filter);
+        osc.start(now);
+        osc.stop(now + 1.2);
+      });
+
+      // Soft warm sub-bass root note
+      const bass = ctx.createOscillator();
+      const bg = ctx.createGain();
+      bass.type = "sine";
+      bass.frequency.setValueAtTime(chord[0] * 0.5, now);
+      bg.gain.setValueAtTime(0.0001, now);
+      bg.gain.linearRampToValueAtTime(0.22, now + 0.025);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+      bass.connect(bg);
+      bg.connect(this.filter);
+      bass.start(now);
+      bass.stop(now + 0.9);
+    }
+
+    // 2. Gentle lo-fi plucked melody note
+    if (step % 2 === 0 || step % 8 === 5) {
+      const noteFreq = melody[step % melody.length];
+      const osc = ctx.createOscillator();
+      const mg = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(noteFreq, now);
+      mg.gain.setValueAtTime(0.0001, now);
+      mg.gain.linearRampToValueAtTime(0.11, now + 0.015);
+      mg.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+      osc.connect(mg);
+      mg.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+
+    // 3. Soft vinyl brush hi-hat / snare pulse
+    if (step % 4 === 2) {
+      const bufSize = Math.floor(ctx.sampleRate * 0.05);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.06;
+      noise.connect(ng);
+      ng.connect(this.filter);
+      noise.start(now);
+    }
+  }
+}
+
 // Generate rich high-res procedural album art canvas for tracks without an external image URL
-// (also runs through the exact same real-time color extractor!)
 function generateProceduralCoverCanvas(track, size = 320) {
   const c = document.createElement("canvas");
   c.width = size;
@@ -104,7 +277,6 @@ function generateProceduralCoverCanvas(track, size = 320) {
   const ctx = c.getContext("2d");
   const [c1, c2, c3, c4] = track.artPalette || ["#002fa7", "#d92626", "#f25c19", "#f4f0e6"];
 
-  // Base gradient
   const grad = ctx.createLinearGradient(0, 0, size, size);
   grad.addColorStop(0, c1);
   grad.addColorStop(0.65, c2);
@@ -112,7 +284,6 @@ function generateProceduralCoverCanvas(track, size = 320) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Geometric retro album artwork motif
   ctx.save();
   if (track.artStyle === "sunburst" || track.artStyle === "sunset") {
     ctx.fillStyle = c4;
@@ -157,7 +328,6 @@ function generateProceduralCoverCanvas(track, size = 320) {
     ctx.closePath();
     ctx.fill();
   } else {
-    // Classic modernist diagonal graphic
     ctx.fillStyle = c3;
     ctx.beginPath();
     ctx.moveTo(0, size * 0.65);
@@ -177,22 +347,18 @@ function generateProceduralCoverCanvas(track, size = 320) {
   }
   ctx.restore();
 
-  // Subtle typographic label strip
   ctx.fillStyle = "rgba(18, 19, 23, 0.72)";
   ctx.fillRect(0, size * 0.72, size, size * 0.16);
   ctx.fillStyle = "#faf8f2";
   ctx.font = 'bold 16px "x12y12pxMaruMinya", "ZpixFallback", monospace';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const shortTitle = (track.title || "TRACK").slice(0, 14);
-  ctx.fillText(shortTitle, size * 0.5, size * 0.8);
+  ctx.fillText((track.title || "TRACK").slice(0, 14), size * 0.5, size * 0.8);
 
   return c;
 }
 
-// Smart Dominant Theme Color Extractor:
-// Analyzes any HTMLImageElement or HTMLCanvasElement and extracts the most vibrant
-// representative theme color for the 3D vinyl outer ring!
+// Smart Dominant Theme Color Extractor for the 3D vinyl outer ring
 export function extractDominantThemeColor(source) {
   const sampleSize = 36;
   const off = document.createElement("canvas");
@@ -204,7 +370,6 @@ export function extractDominantThemeColor(source) {
     ctx.drawImage(source, 0, 0, sampleSize, sampleSize);
     const data = ctx.getImageData(0, 0, sampleSize, sampleSize).data;
 
-    // 24-bin hue/vibrancy weighted histogram
     const buckets = new Map();
     let fallbackR = 0;
     let fallbackG = 0;
@@ -228,17 +393,14 @@ export function extractDominantThemeColor(source) {
       const delta = max - min;
       const lum = (max + min) / 2;
 
-      // Skip near-black, near-white, and flat gray background pixels
       if (lum < 26 || lum > 236 || delta < 22) continue;
 
       const sat = delta / (255 - Math.abs(2 * lum - 255) + 1);
-      // Quantize RGB into 24-step buckets
       const qr = Math.round(r / 24) * 24;
       const qg = Math.round(g / 24) * 24;
       const qb = Math.round(b / 24) * 24;
       const key = `${qr},${qg},${qb}`;
 
-      // Favor saturated, mid-bright vibrant theme colors
       const lumWeight = 1 - Math.abs(lum - 128) / 140;
       const weight = (0.35 + sat * 2.2) * (0.4 + lumWeight);
 
@@ -268,7 +430,6 @@ export function extractDominantThemeColor(source) {
       return { hex: 0x002fa7, css: "#002fa7" };
     }
 
-    // Clamp slightly so outer vinyl ring always stays rich & legible
     fr = Math.max(18, Math.min(242, fr));
     fg = Math.max(18, Math.min(242, fg));
     fb = Math.max(18, Math.min(242, fb));
@@ -281,7 +442,6 @@ export function extractDominantThemeColor(source) {
   }
 }
 
-// Parse playlist ID or song ID from NetEase Cloud Music or QQ Music URLs or raw numeric strings
 export function parseMusicInput(platform, rawInput) {
   const text = (rawInput || "").trim();
   if (!text) return null;
@@ -310,7 +470,6 @@ export function parseMusicInput(platform, rawInput) {
   return null;
 }
 
-// Load external album cover image with CORS fallback (so Canvas pixel extraction always works!)
 function loadCorsImage(url) {
   return new Promise((resolve, reject) => {
     if (!url) {
@@ -324,7 +483,6 @@ function loadCorsImage(url) {
       img.onload = () => resolve(img);
       img.onerror = () => {
         if (allowFallback) {
-          // Use public CORS-enabled image resizer proxy so album covers never taint the canvas
           const proxied = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=320&h=320&fit=cover&output=jpg`;
           tryLoad(proxied, false);
         } else {
@@ -339,21 +497,45 @@ function loadCorsImage(url) {
 
 export class MusicAccountPlayer {
   constructor() {
-    this.platform = "local"; // "local" | "netease" | "qq"
+    this.platform = "local"; // "local" | "netease" | "qq" | "file"
     this.accountName = "";
+    this.userId = "";
+    this.authCookie = "";
+    this.userPlaylists = [];
     this.playlistId = "";
     this.customApiBase = "";
     this.tracks = [];
     this.trackIndex = 0;
     this.isPlaying = true;
     this.isConnected = false;
+    this.audioMode = "idle"; // "stream" | "synth" | "idle"
+    this.volume = 0.78;
 
     this.currentCoverSource = null;
     this.currentTheme = { hex: 0x002fa7, css: "#002fa7" };
 
+    this.synth = new TurntableSynthEngine();
+    this.synth.setVolume(this.volume);
+
+    // Omit crossOrigin on <audio> so cross-origin NetEase/QQ MP3 streams play without CORS rejection!
     this.audio = new Audio();
-    this.audio.crossOrigin = "anonymous";
-    this.audio.volume = 0.72;
+    this.audio.volume = this.volume;
+
+    this.audio.addEventListener("playing", () => {
+      this.synth.stop();
+      this.audioMode = "stream";
+      this.emit({ reason: "audio_mode" });
+    });
+
+    this.audio.addEventListener("error", () => {
+      // If external MP3 stream is VIP-locked or CORS-blocked, seamlessly fall back to real audible synth groove!
+      if (this.isPlaying && this.isConnected && this.currentTrack) {
+        this.audioMode = "synth";
+        this.synth.start(this.currentTrack);
+        this.emit({ reason: "audio_mode" });
+      }
+    });
+
     this.audio.addEventListener("ended", () => {
       if (this.isConnected && this.tracks.length > 0) {
         this.next();
@@ -374,11 +556,13 @@ export class MusicAccountPlayer {
         platform: this.platform,
         isConnected: this.isConnected,
         accountName: this.accountName,
+        userPlaylists: this.userPlaylists,
         playlistId: this.playlistId,
         track: this.currentTrack,
         trackIndex: this.trackIndex,
         totalTracks: this.tracks.length,
         isPlaying: this.isPlaying,
+        audioMode: this.audioMode,
         coverSource: this.currentCoverSource,
         theme: this.currentTheme,
         ...detail,
@@ -391,22 +575,34 @@ export class MusicAccountPlayer {
     return this.tracks[this.trackIndex % this.tracks.length];
   }
 
+  setVolume(val) {
+    this.volume = Math.max(0, Math.min(1, Number(val) || 0));
+    this.audio.volume = this.volume;
+    this.synth.setVolume(this.volume);
+  }
+
   saveState() {
     try {
+      // Do not persist temporary blob: object URLs from local file picker
+      const serializableTracks = this.tracks
+        .filter((t) => !String(t.audioUrl || "").startsWith("blob:"))
+        .slice(0, 40);
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
           platform: this.platform,
-          isConnected: this.isConnected,
+          isConnected: this.isConnected && serializableTracks.length > 0,
           accountName: this.accountName,
+          userId: this.userId,
+          authCookie: this.authCookie,
           playlistId: this.playlistId,
           customApiBase: this.customApiBase,
-          tracks: this.tracks.slice(0, 40),
+          tracks: serializableTracks,
           trackIndex: this.trackIndex,
         })
       );
     } catch {
-      // ignore storage quota
+      // ignore
     }
   }
 
@@ -419,6 +615,8 @@ export class MusicAccountPlayer {
         this.platform = parsed.platform || "netease";
         this.isConnected = true;
         this.accountName = parsed.accountName || "";
+        this.userId = parsed.userId || "";
+        this.authCookie = parsed.authCookie || "";
         this.playlistId = parsed.playlistId || "";
         this.customApiBase = parsed.customApiBase || "";
         this.tracks = parsed.tracks;
@@ -429,7 +627,170 @@ export class MusicAccountPlayer {
     }
   }
 
-  // Fetch real playlist / song tracks from NetEase Cloud Music or QQ Music
+  // --- REAL NETEASE CLOUD MUSIC QR-CODE LOGIN & AUTO PLAYLIST DISCOVERY ---
+  async createNeteaseQrLogin(apiBase) {
+    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    if (!base) {
+      return { ok: false, error: "请先填写你的 NeteaseCloudMusicApi 服务地址（如 http://localhost:3000 或 Vercel 部署地址）" };
+    }
+    this.customApiBase = base;
+    try {
+      const keyRes = await fetch(`${base}/login/qr/key?timestamp=${Date.now()}`);
+      const keyJson = await keyRes.json();
+      const key = keyJson?.data?.unikey;
+      if (!key) return { ok: false, error: "无法获取登录二维码 Key，请检查 API 地址" };
+
+      const qrRes = await fetch(
+        `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&timestamp=${Date.now()}`
+      );
+      const qrJson = await qrRes.json();
+      const qrimg = qrJson?.data?.qrimg;
+      if (!qrimg) return { ok: false, error: "二维码生成失败" };
+
+      return { ok: true, key, qrimg, apiBase: base };
+    } catch {
+      return { ok: false, error: "连接 API 服务失败，请确认地址可访问且已开启 CORS" };
+    }
+  }
+
+  async checkNeteaseQrStatus(apiBase, key) {
+    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    try {
+      const res = await fetch(
+        `${base}/login/qr/check?key=${encodeURIComponent(key)}&timestamp=${Date.now()}`
+      );
+      const json = await res.json();
+      // 800 expired, 801 waiting, 802 confirming, 803 logged in!
+      if (json.code === 803) {
+        this.authCookie = json.cookie || "";
+        this.platform = "netease";
+        await this.fetchNeteaseAccountAndPlaylists(base, this.authCookie);
+        return { code: 803, ok: true, playlists: this.userPlaylists, accountName: this.accountName };
+      }
+      return { code: json.code, message: json.message || "" };
+    } catch {
+      return { code: -1, message: "轮询状态失败" };
+    }
+  }
+
+  async fetchNeteaseAccountAndPlaylists(apiBase, cookie = "") {
+    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    const cParam = cookie ? `&cookie=${encodeURIComponent(cookie)}` : "";
+    try {
+      const stRes = await fetch(`${base}/login/status?timestamp=${Date.now()}${cParam}`);
+      const stJson = await stRes.json();
+      const profile = stJson?.data?.profile;
+      if (profile?.userId) {
+        this.userId = String(profile.userId);
+        this.accountName = profile.nickname || "网易云用户";
+        const plRes = await fetch(
+          `${base}/user/playlist?uid=${encodeURIComponent(this.userId)}&limit=20${cParam}`
+        );
+        const plJson = await plRes.json();
+        if (Array.isArray(plJson.playlist)) {
+          this.userPlaylists = plJson.playlist.map((p) => ({
+            id: String(p.id),
+            name: p.name,
+            count: p.trackCount || 0,
+            cover: p.coverImgUrl || "",
+          }));
+          // Auto-load the user's first playlist ("我喜欢的音乐") immediately!
+          if (this.userPlaylists.length > 0) {
+            await this.loadNeteasePlaylistById(base, this.userPlaylists[0].id);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+    this.saveState();
+    this.emit({ reason: "account_synced" });
+  }
+
+  async loadNeteasePlaylistById(apiBase, playlistId) {
+    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    const cParam = this.authCookie ? `&cookie=${encodeURIComponent(this.authCookie)}` : "";
+    try {
+      const res = await fetch(
+        `${base}/playlist/track/all?id=${encodeURIComponent(playlistId)}&limit=35${cParam}`
+      );
+      const json = await res.json();
+      if (Array.isArray(json.songs) && json.songs.length > 0) {
+        const ids = json.songs.map((s) => s.id).join(",");
+        let urlMap = new Map();
+        try {
+          const uRes = await fetch(
+            `${base}/song/url/v1?id=${ids}&level=standard${cParam}`
+          );
+          const uJson = await uRes.json();
+          if (Array.isArray(uJson.data)) {
+            uJson.data.forEach((d) => {
+              if (d.url) urlMap.set(String(d.id), d.url);
+            });
+          }
+        } catch {
+          // fallback to outer url
+        }
+
+        this.platform = "netease";
+        this.playlistId = String(playlistId);
+        this.tracks = json.songs.map((s) => ({
+          id: String(s.id),
+          title: s.name || "UNTITLED",
+          artist: (s.ar || []).map((a) => a.name).join(" / ") || "ARTIST",
+          platform: "netease",
+          coverUrl: s.al?.picUrl ? `${s.al.picUrl}?param=320y320` : "",
+          audioUrl: urlMap.get(String(s.id)) || `https://music.163.com/song/media/outer/url?id=${s.id}.mp3`,
+        }));
+        this.trackIndex = 0;
+        this.isConnected = true;
+        this.isPlaying = true;
+        this.saveState();
+        await this.loadCurrentTrack(true);
+        return { ok: true, count: this.tracks.length };
+      }
+    } catch {
+      // ignore
+    }
+    return { ok: false, error: "读取歌单曲目失败" };
+  }
+
+  // --- LOCAL REAL MP3 / FLAC / WAV IMPORT (100% REAL AUDIBLE PLAYBACK!) ---
+  async loadLocalAudioFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("audio/") || /\.(mp3|wav|flac|m4a|ogg)$/i.test(f.name));
+    if (files.length === 0) return { ok: false, error: "未检测到音频文件" };
+
+    const palettes = [
+      ["#002fa7", "#f25c19", "#f4f0e6", "#16171b"],
+      ["#d92626", "#eb5e95", "#faf8f2", "#16171b"],
+      ["#189b5b", "#00b4d8", "#f4f0e6", "#16171b"],
+      ["#7b2cbf", "#ff9f1c", "#faf8f2", "#16171b"],
+    ];
+    const styles = ["sunburst", "cosmos", "mountain", "pinkwave"];
+
+    this.platform = "file";
+    this.accountName = "本地音频";
+    this.tracks = files.map((file, idx) => {
+      const cleanName = file.name.replace(/\.[^/.]+$/, "");
+      return {
+        id: `local-${Date.now()}-${idx}`,
+        title: cleanName,
+        artist: "LOCAL HI-FI AUDIO",
+        platform: "file",
+        audioUrl: URL.createObjectURL(file),
+        coverUrl: "",
+        artPalette: palettes[idx % palettes.length],
+        artStyle: styles[idx % styles.length],
+      };
+    });
+    this.trackIndex = 0;
+    this.isConnected = true;
+    this.isPlaying = true;
+    await this.loadCurrentTrack(true);
+    return { ok: true, count: this.tracks.length };
+  }
+
+  // --- PUBLIC PLAYLIST / SONG SYNC (NETEASE / QQ MUSIC) ---
   async connectAccount({ platform, input, accountName = "", customApiBase = "", useDemo = false }) {
     this.platform = platform;
     this.accountName = accountName.trim() || (platform === "netease" ? "网易云歌单" : "QQ音乐歌单");
@@ -442,7 +803,7 @@ export class MusicAccountPlayer {
       this.isConnected = true;
       this.isPlaying = true;
       this.saveState();
-      await this.loadCurrentTrack(false);
+      await this.loadCurrentTrack(true);
       return { ok: true, count: this.tracks.length, mode: "preset" };
     }
 
@@ -454,14 +815,11 @@ export class MusicAccountPlayer {
     this.playlistId = parsed.id;
     const server = platform === "netease" ? "netease" : "tencent";
 
-    // Build candidate endpoints: optional user custom API -> Meting public mirrors
     const endpoints = [];
     if (this.customApiBase) {
       if (platform === "netease" && parsed.type === "playlist") {
-        endpoints.push({
-          kind: "netease-native",
-          url: `${this.customApiBase}/playlist/track/all?id=${encodeURIComponent(parsed.id)}&limit=30`,
-        });
+        const res = await this.loadNeteasePlaylistById(this.customApiBase, parsed.id);
+        if (res.ok) return { ok: true, count: res.count, mode: "live" };
       }
       endpoints.push({
         kind: "meting",
@@ -491,16 +849,7 @@ export class MusicAccountPlayer {
         if (!res.ok) continue;
         const json = await res.json();
 
-        if (ep.kind === "netease-native" && Array.isArray(json.songs)) {
-          fetchedTracks = json.songs.map((s) => ({
-            id: String(s.id),
-            title: s.name || "UNTITLED",
-            artist: (s.ar || []).map((a) => a.name).join(" / ") || "ARTIST",
-            platform,
-            coverUrl: s.al?.picUrl ? `${s.al.picUrl}?param=320y320` : "",
-            audioUrl: `https://music.163.com/song/media/outer/url?id=${s.id}.mp3`,
-          }));
-        } else if (Array.isArray(json) && json.length > 0) {
+        if (Array.isArray(json) && json.length > 0) {
           fetchedTracks = json.slice(0, 35).map((item, idx) => ({
             id: String(item.id || `${platform}-${idx}`),
             title: item.name || item.title || "UNTITLED",
@@ -518,18 +867,17 @@ export class MusicAccountPlayer {
     }
 
     if (fetchedTracks.length === 0) {
-      // Graceful fallback to curated platform playlist so the turntable remains interactive
       this.tracks = PRESET_TRACKS[platform] || PRESET_TRACKS.netease;
       this.trackIndex = 0;
       this.isConnected = true;
       this.isPlaying = true;
       this.saveState();
-      await this.loadCurrentTrack(false);
+      await this.loadCurrentTrack(true);
       return {
         ok: true,
         count: this.tracks.length,
         mode: "fallback",
-        message: "公开接口暂时受限，已载入精选示例歌单（可继续粘贴本地封面或配置自建 API）",
+        message: "公开接口受限，已载入有声精选歌单（或使用上方「扫码登录 / 导入本地音频」播放原曲）",
       };
     }
 
@@ -544,10 +892,13 @@ export class MusicAccountPlayer {
 
   disconnect() {
     this.audio.pause();
-    this.audio.src = "";
+    this.audio.removeAttribute("src");
+    this.synth.stop();
+    this.audioMode = "idle";
     this.platform = "local";
     this.isConnected = false;
     this.tracks = [];
+    this.userPlaylists = [];
     this.trackIndex = 0;
     this.currentCoverSource = null;
     try {
@@ -562,7 +913,7 @@ export class MusicAccountPlayer {
     const track = this.currentTrack;
     if (!track) return;
 
-    // 1. Load album cover (external CORS image or crisp procedural art)
+    // 1. Load real album cover art or procedural cover
     let coverSource = null;
     if (track.coverUrl) {
       try {
@@ -577,17 +928,34 @@ export class MusicAccountPlayer {
     this.currentCoverSource = coverSource;
     this.currentTheme = extractDominantThemeColor(coverSource);
 
-    // 2. Load real audio stream if available
+    // 2. Start real audible playback (real MP3 stream first, seamless synth groove fallback!)
     this.audio.pause();
+    this.synth.stop();
+
     if (track.audioUrl) {
       this.audio.src = track.audioUrl;
       if (autoplayAudio && this.isPlaying) {
-        this.audio.play().catch(() => {
-          // Browser autoplay policy or VIP-locked stream — visual turntable still spins smoothly
-        });
+        this.audio
+          .play()
+          .then(() => {
+            this.audioMode = "stream";
+            this.emit({ reason: "audio_mode" });
+          })
+          .catch(() => {
+            // Stream blocked/VIP -> immediately play real audible Lo-Fi vinyl synth groove!
+            if (this.isPlaying) {
+              this.audioMode = "synth";
+              this.synth.start(track);
+              this.emit({ reason: "audio_mode" });
+            }
+          });
       }
     } else {
       this.audio.removeAttribute("src");
+      if (autoplayAudio && this.isPlaying) {
+        this.audioMode = "synth";
+        this.synth.start(track);
+      }
     }
 
     this.saveState();
@@ -612,11 +980,31 @@ export class MusicAccountPlayer {
   setPlaying(shouldPlay) {
     this.isPlaying = Boolean(shouldPlay);
     if (this.isPlaying) {
-      if (this.audio.src) {
-        this.audio.play().catch(() => {});
+      if (this.isConnected && this.currentTrack) {
+        if (this.audio.src && this.audioMode !== "synth") {
+          this.audio
+            .play()
+            .then(() => {
+              this.audioMode = "stream";
+              this.emit({ reason: "audio_mode" });
+            })
+            .catch(() => {
+              this.audioMode = "synth";
+              this.synth.start(this.currentTrack);
+              this.emit({ reason: "audio_mode" });
+            });
+        } else {
+          this.audioMode = "synth";
+          this.synth.start(this.currentTrack);
+        }
+      } else {
+        // Even in default local vinyl mode, resuming plays the warm turntable lo-fi groove!
+        this.audioMode = "synth";
+        this.synth.start(PRESET_TRACKS.netease[0]);
       }
     } else {
       this.audio.pause();
+      this.synth.stop();
     }
     this.emit({ reason: "play_state" });
     return this.isPlaying;

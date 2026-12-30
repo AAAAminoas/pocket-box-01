@@ -2,39 +2,71 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sound } from "./sound.js";
 
-const STORAGE_KEY = "pocket01_cartridges_v5";
+const STORAGE_KEY = "pocket01_cartridges_v6";
+
+export function normalizeWebUrl(rawUrl) {
+  const s = (rawUrl || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://${s}`;
+}
+
+export function extractWebpageName(rawUrl) {
+  const normalized = normalizeWebUrl(rawUrl);
+  if (!normalized) return "";
+  try {
+    const u = new URL(normalized);
+    const host = u.hostname.replace(/^www\./i, "");
+    const segs = u.pathname
+      .split("/")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (segs.length > 0 && segs[0].length <= 18) {
+      return `${host} / ${segs[0]}`.toUpperCase().slice(0, 26);
+    }
+    return host.toUpperCase().slice(0, 26);
+  } catch {
+    return (rawUrl || "").trim().slice(0, 26).toUpperCase();
+  }
+}
 
 // Curated 15-cartridge distribution focused on 3 signature combos:
 // 1. 米白+克莱茵蓝 (Beige+Blue)  2. 白+橙 (White+Orange)  3. 白+绿 (White+Green)
 // CART-01 = Built-In TETRIS-01 (Cascade Gravity) | CART-02 = Built-In SNAKE-02 (Portal Wrap Walls)
-// CART-03..15 = Blank & Editable for your own projects!
+// CART-03..15 = Blank & Editable (also supports pasting a web URL to display & launch via Capsule button!)
 const DEFAULT_CARTRIDGES = [
-  { id: "cart-1", slotCode: "CART-01", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", builtinGame: "tetris", title: "TETRIS-01", tag: "CASCADE BLOCK", desc: "消除后孤立块自然像素下落" },
-  { id: "cart-2", slotCode: "CART-02", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", builtinGame: "snake", title: "SNAKE-02", tag: "WRAP ARCADE", desc: "撞墙从另一端穿出，仅咬到自身结束" },
-  { id: "cart-3", slotCode: "CART-03", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-4", slotCode: "CART-04", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
-  { id: "cart-5", slotCode: "CART-05", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-6", slotCode: "CART-06", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
-  { id: "cart-7", slotCode: "CART-07", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-8", slotCode: "CART-08", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-9", slotCode: "CART-09", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
-  { id: "cart-10", slotCode: "CART-10", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-11", slotCode: "CART-11", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-12", slotCode: "CART-12", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "" },
-  { id: "cart-13", slotCode: "CART-13", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-14", slotCode: "CART-14", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "" },
-  { id: "cart-15", slotCode: "CART-15", accent: "#d92626", accentHex: 0xd92626, shell: "beige", title: "", tag: "", desc: "" },
+  { id: "cart-1", slotCode: "CART-01", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", builtinGame: "tetris", title: "TETRIS-01", tag: "CASCADE BLOCK", desc: "消除后孤立块自然像素下落", url: "" },
+  { id: "cart-2", slotCode: "CART-02", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", builtinGame: "snake", title: "SNAKE-02", tag: "WRAP ARCADE", desc: "撞墙从另一端穿出，仅咬到自身结束", url: "" },
+  { id: "cart-3", slotCode: "CART-03", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-4", slotCode: "CART-04", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-5", slotCode: "CART-05", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-6", slotCode: "CART-06", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-7", slotCode: "CART-07", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-8", slotCode: "CART-08", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-9", slotCode: "CART-09", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-10", slotCode: "CART-10", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-11", slotCode: "CART-11", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-12", slotCode: "CART-12", accent: "#002fa7", accentHex: 0x002fa7, shell: "beige", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-13", slotCode: "CART-13", accent: "#189b5b", accentHex: 0x189b5b, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-14", slotCode: "CART-14", accent: "#f25c19", accentHex: 0xf25c19, shell: "white", title: "", tag: "", desc: "", url: "" },
+  { id: "cart-15", slotCode: "CART-15", accent: "#d92626", accentHex: 0xd92626, shell: "beige", title: "", tag: "", desc: "", url: "" },
 ];
 
 function loadSavedCartridges() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("pocket01_cartridges_v5");
     if (!raw) return DEFAULT_CARTRIDGES.map((c) => ({ ...c }));
     const parsed = JSON.parse(raw);
     return DEFAULT_CARTRIDGES.map((def) => {
       const match = parsed.find((p) => p.id === def.id);
       return match
-        ? { ...def, title: match.title || "", tag: match.tag || "", desc: match.desc || "" }
+        ? {
+            ...def,
+            title: match.title || def.title || "",
+            tag: match.tag || def.tag || "",
+            desc: match.desc || def.desc || "",
+            url: match.url || "",
+          }
         : { ...def };
     });
   } catch {
@@ -44,7 +76,7 @@ function loadSavedCartridges() {
 
 function saveCartridges(list) {
   try {
-    const minimal = list.map(({ id, title, tag, desc }) => ({ id, title, tag, desc }));
+    const minimal = list.map(({ id, title, tag, desc, url }) => ({ id, title, tag, desc, url: url || "" }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(minimal));
   } catch {
     // Ignore storage errors
