@@ -994,6 +994,286 @@ body {
   background: var(--red-dark);
 }
 
+.vinyl-theme-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--klein);
+  border: 1.5px solid var(--black);
+  flex-shrink: 0;
+  transition: background-color 0.35s ease;
+}
+
+.vinyl-platform-tag {
+  font-size: 10px;
+  background: var(--black);
+  color: var(--white);
+  padding: 2px 5px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.vinyl-platform-tag.netease {
+  background: var(--red);
+}
+
+.vinyl-platform-tag.qq {
+  background: #189b5b;
+}
+
+.vinyl-acct-btn {
+  font-family: "ZpixFallback", var(--font-pixel);
+  background: var(--klein);
+  color: var(--white);
+  border: 1.5px solid var(--black);
+  padding: 4px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.vinyl-acct-btn:hover {
+  background: #0044dd;
+}
+
+/* Top-Right Music Account Trigger Pill */
+.music-link-btn {
+  font-family: "ZpixFallback", var(--font-pixel);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--white);
+  color: var(--black);
+  border: 2.5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.music-link-btn:hover {
+  background: var(--beige);
+  transform: translate(-1px, -1px);
+}
+
+.music-link-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9e9684;
+  border: 1.5px solid var(--black);
+  transition: background-color 0.3s ease;
+}
+
+.music-link-btn.connected .music-link-dot {
+  background: #189b5b;
+}
+
+/* =========================================================
+   MUSIC ACCOUNT CONNECTOR MODAL (NETEASE / QQ MUSIC)
+   ========================================================= */
+.music-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 21, 24, 0.42);
+  backdrop-filter: blur(3px);
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  transition: opacity 0.2s ease;
+}
+
+.music-modal-backdrop.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.music-modal {
+  width: min(440px, 94vw);
+  background: var(--beige);
+  border: 3px solid var(--black);
+  box-shadow: 8px 8px 0 var(--black);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.music-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--black);
+  color: var(--white);
+  padding: 8px 12px;
+  border-bottom: 2.5px solid var(--black);
+}
+
+.music-modal-badge {
+  background: var(--red);
+  color: var(--white);
+  padding: 2px 7px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+.music-modal-title {
+  flex: 1;
+  font-family: "ZpixFallback", var(--font-pixel);
+  font-size: 12px;
+  color: var(--beige);
+}
+
+.music-platform-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 2.5px solid var(--black);
+  background: var(--white);
+}
+
+.mp-tab {
+  font-family: "ZpixFallback", var(--font-pixel);
+  font-size: 13px;
+  padding: 9px 10px;
+  border: none;
+  border-right: 2px solid var(--black);
+  background: var(--white);
+  color: var(--black);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background 0.12s ease;
+}
+
+.mp-tab:last-child {
+  border-right: none;
+}
+
+.mp-tab.active[data-platform="netease"] {
+  background: var(--red);
+  color: var(--white);
+}
+
+.mp-tab.active[data-platform="qq"] {
+  background: #189b5b;
+  color: var(--white);
+}
+
+.mp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--black);
+}
+
+.mp-dot-netease {
+  background: #d92626;
+}
+
+.mp-dot-qq {
+  background: #189b5b;
+}
+
+.mp-tab.active .mp-dot {
+  background: var(--white);
+}
+
+.music-modal-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.music-now-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--white);
+  border: 2px solid var(--black);
+}
+
+.music-cover-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--black);
+  background: #141518;
+  flex-shrink: 0;
+}
+
+.music-now-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.music-now-title {
+  font-family: "ZpixFallback", var(--font-pixel);
+  font-size: 13px;
+  color: var(--black);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-now-sub {
+  font-family: "ZpixFallback", var(--font-pixel);
+  font-size: 11px;
+  color: #6b6355;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-color-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-left: 8px;
+  border-left: 1.5px dashed rgba(20, 21, 24, 0.28);
+}
+
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--black);
+  background: var(--klein);
+  transition: background-color 0.3s ease;
+}
+
+.color-hex {
+  font-size: 10px;
+  color: var(--black);
+  letter-spacing: 0.04em;
+}
+
+.music-status-msg {
+  font-family: "ZpixFallback", var(--font-pixel);
+  font-size: 11px;
+  color: var(--klein);
+  min-height: 15px;
+}
+
+.music-modal-actions {
+  display: flex;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--white);
+  border-top: 2.5px solid var(--black);
+}
+
+.music-disconnect-btn.hidden {
+  display: none;
+}
+
 /* =========================================================
    EJECT BAR
    ========================================================= */
@@ -1223,6 +1503,7 @@ body {
   .cam-switcher,
   .hud-dock,
   .vinyl-switcher,
+  .music-link-btn,
   .cart-card {
     display: none !important;
   }

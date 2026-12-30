@@ -7,6 +7,7 @@ import { RetroConsole } from "./console.js";
 import { CartridgeCabinet } from "./cabinet.js";
 import { VinylTurntable } from "./vinyl.js";
 import { sound } from "./sound.js";
+import { musicPlayer } from "./music.js";
 
 if (document.fonts && document.fonts.ready) {
   Promise.all([
@@ -357,17 +358,222 @@ btnSoundToggle.addEventListener("click", () => {
   btnSoundToggle.classList.toggle("muted", !on);
 });
 
-// Vinyl Q-bounce pop-up & left/right record switching UI
+// Vinyl Q-bounce pop-up, QQ/NetEase Music Account & Real-Time Cover/Theme Sync
+const vinylThemeDot = document.getElementById("vinyl-theme-dot");
+const vinylPlatformTag = document.getElementById("vinyl-platform-tag");
+const btnVinylAccount = document.getElementById("btn-vinyl-account");
+const btnOpenMusic = document.getElementById("btn-open-music");
+const musicLinkDot = document.getElementById("music-link-dot");
+const musicLinkLabel = document.getElementById("music-link-label");
+
+const musicModalBackdrop = document.getElementById("music-modal-backdrop");
+const btnCloseMusicModal = document.getElementById("btn-close-music-modal");
+const tabNetease = document.getElementById("tab-netease");
+const tabQQ = document.getElementById("tab-qq");
+const musicInputLabel = document.getElementById("music-input-label");
+const musicPlaylistInput = document.getElementById("music-playlist-input");
+const musicApiInput = document.getElementById("music-api-input");
+const musicCoverThumb = document.getElementById("music-cover-thumb");
+const musicNowTitle = document.getElementById("music-now-title");
+const musicNowSub = document.getElementById("music-now-sub");
+const musicColorSwatch = document.getElementById("music-color-swatch");
+const musicColorHex = document.getElementById("music-color-hex");
+const musicStatusMsg = document.getElementById("music-status-msg");
+const btnMusicConnect = document.getElementById("btn-music-connect");
+const btnMusicDemo = document.getElementById("btn-music-demo");
+const btnMusicDisconnect = document.getElementById("btn-music-disconnect");
+
+let selectedMusicPlatform = musicPlayer.platform === "qq" ? "qq" : "netease";
+
+function updatePlatformTabsUI() {
+  tabNetease?.classList.toggle("active", selectedMusicPlatform === "netease");
+  tabQQ?.classList.toggle("active", selectedMusicPlatform === "qq");
+  if (musicInputLabel) {
+    musicInputLabel.textContent =
+      selectedMusicPlatform === "netease"
+        ? "01 / 网易云歌单链接、歌单 ID 或歌曲名"
+        : "01 / QQ音乐歌单链接、歌单 ID 或歌曲名";
+  }
+}
+
+function drawCoverThumb(source) {
+  if (!musicCoverThumb) return;
+  const ctx = musicCoverThumb.getContext("2d");
+  const w = musicCoverThumb.width;
+  const h = musicCoverThumb.height;
+  ctx.clearRect(0, 0, w, h);
+  if (source) {
+    const sw = source.naturalWidth || source.width || w;
+    const sh = source.naturalHeight || source.height || h;
+    const side = Math.min(sw, sh);
+    ctx.drawImage(source, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, w, h);
+  } else {
+    ctx.fillStyle = "#16171b";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#002fa7";
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, w * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function syncVinylHud() {
   vinylSwitcher.classList.toggle("hidden", !vinyl.isPopped);
-  vinylNameEl.textContent = vinyl.currentRecord.name;
+  const track = musicPlayer.currentTrack;
+
+  if (musicPlayer.isConnected && track) {
+    const isQQ = musicPlayer.platform === "qq";
+    vinylNameEl.textContent = `${track.title}`;
+    if (vinylPlatformTag) {
+      vinylPlatformTag.textContent = isQQ ? "QQ音乐" : "网易云";
+      vinylPlatformTag.className = `vinyl-platform-tag ${isQQ ? "qq" : "netease"}`;
+    }
+    if (vinylThemeDot) {
+      vinylThemeDot.style.background = musicPlayer.currentTheme.css;
+    }
+    if (btnOpenMusic) btnOpenMusic.classList.add("connected");
+    if (musicLinkDot) musicLinkDot.style.background = musicPlayer.currentTheme.css;
+    if (musicLinkLabel) {
+      const short = track.title.length > 10 ? `${track.title.slice(0, 10)}…` : track.title;
+      musicLinkLabel.textContent = `${isQQ ? "QQ" : "网易云"} · ${short}`;
+    }
+    if (musicNowTitle) musicNowTitle.textContent = `${track.title}`;
+    if (musicNowSub) {
+      musicNowSub.textContent = `${track.artist} (${musicPlayer.trackIndex + 1}/${musicPlayer.tracks.length}) · ${vinyl.isPlaying ? "播放中" : "已暂停"}`;
+    }
+    if (musicColorSwatch) musicColorSwatch.style.background = musicPlayer.currentTheme.css;
+    if (musicColorHex) musicColorHex.textContent = musicPlayer.currentTheme.css.toUpperCase();
+    drawCoverThumb(musicPlayer.currentCoverSource);
+    btnMusicDisconnect?.classList.remove("hidden");
+  } else {
+    vinylNameEl.textContent = vinyl.currentRecord.name;
+    if (vinylPlatformTag) {
+      vinylPlatformTag.textContent = "VINYL";
+      vinylPlatformTag.className = "vinyl-platform-tag";
+    }
+    const localHex = `#${vinyl.currentRecord.ringHex.toString(16).padStart(6, "0")}`;
+    if (vinylThemeDot) vinylThemeDot.style.background = localHex;
+    if (btnOpenMusic) btnOpenMusic.classList.remove("connected");
+    if (musicLinkDot) musicLinkDot.style.background = "#9e9684";
+    if (musicLinkLabel) musicLinkLabel.textContent = "♪ QQ / 网易云";
+    if (musicNowTitle) musicNowTitle.textContent = "未连接账号 · 默认黑胶模式";
+    if (musicNowSub) musicNowSub.textContent = "连接后将实时同步专辑封面并提取外圈主题色";
+    if (musicColorSwatch) musicColorSwatch.style.background = localHex;
+    if (musicColorHex) musicColorHex.textContent = localHex.toUpperCase();
+    drawCoverThumb(null);
+    btnMusicDisconnect?.classList.add("hidden");
+  }
+
+  if (btnVinylDrop) {
+    btnVinylDrop.textContent = vinyl.isPlaying ? "▼ PLAY" : "❚❚ PAUSED";
+  }
 }
-btnVinylPrev.addEventListener("click", () => {
-  vinyl.switchRecord(-1);
+
+musicPlayer.onChange((state) => {
+  if (state.reason === "disconnect") {
+    vinyl.clearLiveAlbumCover();
+  } else if (state.reason === "track_loaded" && state.coverSource) {
+    vinyl.applyLiveAlbumCover(state.coverSource, state.theme.hex, state.theme.css, true);
+  }
   syncVinylHud();
 });
-btnVinylNext.addEventListener("click", () => {
-  vinyl.switchRecord(1);
+
+// Restore previously connected music account cover & theme color on load
+if (musicPlayer.isConnected) {
+  musicPlayer.loadCurrentTrack(false);
+}
+
+function openMusicModal() {
+  updatePlatformTabsUI();
+  if (musicApiInput) musicApiInput.value = musicPlayer.customApiBase || "";
+  if (musicStatusMsg) musicStatusMsg.textContent = "";
+  musicModalBackdrop?.classList.remove("hidden");
+  syncVinylHud();
+}
+
+function closeMusicModal() {
+  musicModalBackdrop?.classList.add("hidden");
+}
+
+btnOpenMusic?.addEventListener("click", openMusicModal);
+btnVinylAccount?.addEventListener("click", openMusicModal);
+btnCloseMusicModal?.addEventListener("click", closeMusicModal);
+musicModalBackdrop?.addEventListener("click", (e) => {
+  if (e.target === musicModalBackdrop) closeMusicModal();
+});
+
+tabNetease?.addEventListener("click", () => {
+  selectedMusicPlatform = "netease";
+  updatePlatformTabsUI();
+});
+tabQQ?.addEventListener("click", () => {
+  selectedMusicPlatform = "qq";
+  updatePlatformTabsUI();
+});
+
+btnMusicConnect?.addEventListener("click", async () => {
+  const input = musicPlaylistInput?.value || "";
+  const customApiBase = musicApiInput?.value || "";
+  if (musicStatusMsg) musicStatusMsg.textContent = "正在连接并同步歌单封面与曲目...";
+  btnMusicConnect.disabled = true;
+  const res = await musicPlayer.connectAccount({
+    platform: selectedMusicPlatform,
+    input,
+    customApiBase,
+    useDemo: false,
+  });
+  btnMusicConnect.disabled = false;
+  if (res.ok) {
+    vinyl.setPlaying(true);
+    if (musicStatusMsg) {
+      musicStatusMsg.textContent =
+        res.message ||
+        `已连接${selectedMusicPlatform === "qq" ? "QQ音乐" : "网易云音乐"} · 同步 ${res.count} 首曲目`;
+    }
+    syncVinylHud();
+  } else if (musicStatusMsg) {
+    musicStatusMsg.textContent = res.error || "连接失败，请检查歌单 ID";
+  }
+});
+
+btnMusicDemo?.addEventListener("click", async () => {
+  if (musicStatusMsg) musicStatusMsg.textContent = "正在载入精选歌单...";
+  const res = await musicPlayer.connectAccount({
+    platform: selectedMusicPlatform,
+    input: "",
+    useDemo: true,
+  });
+  if (res.ok) {
+    vinyl.setPlaying(true);
+    if (musicStatusMsg) {
+      musicStatusMsg.textContent = `已载入 ${selectedMusicPlatform === "qq" ? "QQ音乐" : "网易云音乐"} 精选歌单 (${res.count} 首) · 封面与主题色已同步`;
+    }
+    syncVinylHud();
+  }
+});
+
+btnMusicDisconnect?.addEventListener("click", () => {
+  musicPlayer.disconnect();
+  if (musicStatusMsg) musicStatusMsg.textContent = "已断开连接，恢复默认黑胶唱片";
+  syncVinylHud();
+});
+
+btnVinylPrev.addEventListener("click", async () => {
+  if (musicPlayer.isConnected) {
+    vinyl.triggerSwapBounce(-1);
+    await musicPlayer.prev();
+  } else {
+    vinyl.switchRecord(-1);
+  }
+  syncVinylHud();
+});
+btnVinylNext.addEventListener("click", async () => {
+  if (musicPlayer.isConnected) {
+    vinyl.triggerSwapBounce(1);
+    await musicPlayer.next();
+  } else {
+    vinyl.switchRecord(1);
+  }
   syncVinylHud();
 });
 btnVinylDrop.addEventListener("click", () => {
@@ -615,6 +821,10 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     retroConsole.joystick.isDragging = true;
     joystickDragOrigin = { x: e.clientX, y: e.clientY };
     wrap.classList.add("dragging");
+  } else if (meta.type === "vinylPlayPause") {
+    const nowPlaying = vinyl.togglePlayPause();
+    musicPlayer.setPlaying(nowPlaying);
+    syncVinylHud();
   } else if (meta.type === "vinyl") {
     vinyl.togglePop();
     syncVinylHud();
@@ -822,7 +1032,8 @@ function updateVinylSwitcherPosition() {
   const sx = (vinylProjVec.x * 0.5 + 0.5) * window.innerWidth;
   const sy = (-vinylProjVec.y * 0.5 + 0.5) * window.innerHeight;
 
-  const clampedX = THREE.MathUtils.clamp(sx, 145, window.innerWidth - 145);
+  const halfW = Math.max(185, (vinylSwitcher.offsetWidth || 370) / 2 + 14);
+  const clampedX = THREE.MathUtils.clamp(sx, halfW, window.innerWidth - halfW);
   const clampedY = THREE.MathUtils.clamp(sy, 128, window.innerHeight - 120);
 
   vinylSwitcher.style.left = `${clampedX}px`;
