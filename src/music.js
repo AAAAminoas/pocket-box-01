@@ -536,17 +536,51 @@ export class MusicAccountPlayer {
 
     this.audio.addEventListener("playing", () => {
       this.synth.stop();
+      this._retriedExpiredUrl = false;
       this.audioMode = "stream";
       this.emit({ reason: "audio_mode" });
     });
 
-    this.audio.addEventListener("error", () => {
-      // If external MP3 stream is VIP-locked or CORS-blocked, seamlessly fall back to real audible synth groove!
-      if (this.isPlaying && this.isConnected && this.currentTrack) {
-        this.audioMode = "synth";
-        this.synth.start(this.currentTrack);
-        this.emit({ reason: "audio_mode" });
+    this.audio.addEventListener("error", async () => {
+      if (!this.isPlaying || !this.isConnected || !this.currentTrack) return;
+      const track = this.currentTrack;
+      // NetEase signed MP3 URLs expire after sitting idle (~20 min): auto-refresh ONCE and resume!
+      if (
+        track.platform === "netease" &&
+        /^\d+$/.test(String(track.id || "")) &&
+        !this._retriedExpiredUrl
+      ) {
+        this._retriedExpiredUrl = true;
+        const resumeAt = Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0;
+        const fresh = await this.fetchFreshNeteaseSongUrl(track.id);
+        if (fresh && this.currentTrack === track && this.isPlaying) {
+          track.audioUrl = fresh;
+          this.audio.src = fresh;
+          if (resumeAt > 1) {
+            this.audio.addEventListener(
+              "loadedmetadata",
+              () => {
+                try {
+                  this.audio.currentTime = Math.min(resumeAt, this.audio.duration - 1);
+                } catch {}
+              },
+              { once: true }
+            );
+          }
+          this.audio.play().catch(() => {});
+          return;
+        }
       }
+
+      // Only play built-in synth for explicit preset demo tracks (never randomly hijack user's real playlists!)
+      if (Array.isArray(track.chords)) {
+        this.audioMode = "synth";
+        this.synth.start(track);
+      } else {
+        this.synth.stop();
+        this.audioMode = "unavailable";
+      }
+      this.emit({ reason: "audio_mode" });
     });
 
     this.audio.addEventListener("ended", () => {
@@ -1113,6 +1147,7 @@ export class MusicAccountPlayer {
     // 2. Start real audible playback (fetch fresh HTTPS song URL on-demand for NetEase tracks!)
     this.audio.pause();
     this.synth.stop();
+    this._retriedExpiredUrl = false;
     this.virtualTime = 0;
     this.virtualDuration = 180;
 
@@ -1141,20 +1176,23 @@ export class MusicAccountPlayer {
             if (err && err.name === "NotAllowedError") {
               this.audioMode = "waiting_gesture";
               this.emit({ reason: "audio_mode" });
-            } else if (this.isPlaying) {
+            } else if (this.isPlaying && Array.isArray(track.chords)) {
               this.audioMode = "synth";
               this.synth.start(track);
+              this.emit({ reason: "audio_mode" });
+            } else {
+              this.audioMode = "unavailable";
               this.emit({ reason: "audio_mode" });
             }
           });
       }
     } else {
       this.audio.removeAttribute("src");
-      if (autoplayAudio && this.isPlaying) {
+      if (autoplayAudio && this.isPlaying && Array.isArray(track.chords)) {
         this.audioMode = "synth";
         this.synth.start(track);
       } else {
-        this.audioMode = "waiting_gesture";
+        this.audioMode = Array.isArray(track.chords) ? "waiting_gesture" : "unavailable";
       }
     }
 
@@ -1190,6 +1228,7 @@ export class MusicAccountPlayer {
     this.isPlaying = Boolean(shouldPlay);
     if (this.isPlaying) {
       if (this.isConnected && this.currentTrack) {
+        const track = this.currentTrack;
         if (this.audio.src) {
           this.synth.stop();
           this.audio
@@ -1198,16 +1237,45 @@ export class MusicAccountPlayer {
               this.audioMode = "stream";
               this.emit({ reason: "audio_mode" });
             })
-            .catch(() => {
-              this.audioMode = "synth";
-              this.synth.start(this.currentTrack);
+            .catch(async () => {
+              // If signed NetEase URL expired while paused for a long time, silently refresh & play the real song!
+              if (track.platform === "netease" && /^\d+$/.test(String(track.id || ""))) {
+                const resumeAt = Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0;
+                const fresh = await this.fetchFreshNeteaseSongUrl(track.id);
+                if (fresh && this.isPlaying && this.currentTrack === track) {
+                  track.audioUrl = fresh;
+                  this.audio.src = fresh;
+                  if (resumeAt > 1) {
+                    this.audio.addEventListener(
+                      "loadedmetadata",
+                      () => {
+                        try {
+                          this.audio.currentTime = Math.min(resumeAt, this.audio.duration - 1);
+                        } catch {}
+                      },
+                      { once: true }
+                    );
+                  }
+                  this.audio.play().catch(() => {});
+                  return;
+                }
+              }
+              if (Array.isArray(track.chords)) {
+                this.audioMode = "synth";
+                this.synth.start(track);
+              } else {
+                this.audioMode = "unavailable";
+              }
               this.emit({ reason: "audio_mode" });
             });
-        } else {
+        } else if (Array.isArray(track.chords)) {
           this.audioMode = "synth";
-          this.synth.start(this.currentTrack);
+          this.synth.start(track);
+        } else {
+          this.audioMode = "unavailable";
         }
       } else {
+        // Default unconnected local vinyl mode: only play gentle synth when explicitly triggered by user
         this.audioMode = "synth";
         this.synth.start(PRESET_TRACKS.netease[0]);
       }

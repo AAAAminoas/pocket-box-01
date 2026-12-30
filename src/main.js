@@ -795,6 +795,8 @@ function syncVinylHud() {
       musicAudioMode.textContent = "原曲发声中";
     } else if (musicPlayer.audioMode === "waiting_gesture") {
       musicAudioMode.textContent = "点红键播原曲";
+    } else if (musicPlayer.audioMode === "unavailable") {
+      musicAudioMode.textContent = "版权受限/请切歌";
     } else if (musicPlayer.audioMode === "synth") {
       musicAudioMode.textContent = "黑胶律动中";
     } else {
@@ -815,22 +817,10 @@ musicPlayer.onChange((state) => {
 });
 
 // Restore previously connected music account cover & theme color on load
+// (stays silent until user explicitly clicks Play/Next/Track so browsing never triggers unwanted sound!)
 if (musicPlayer.isConnected) {
   musicPlayer.loadCurrentTrack(false);
 }
-
-// Auto-unlock audio cleanly on the first desktop user gesture when a connected track is waiting to play!
-let audioGestureUnlocked = false;
-function tryUnlockDesktopMusicOnGesture() {
-  if (audioGestureUnlocked || isMobileViewport()) return;
-  audioGestureUnlocked = true;
-  if (musicPlayer.isConnected && vinyl.isPlaying && (musicPlayer.audioMode === "waiting_gesture" || musicPlayer.audioMode === "idle")) {
-    musicPlayer.setPlaying(true);
-    syncVinylHud();
-  }
-}
-window.addEventListener("pointerdown", tryUnlockDesktopMusicOnGesture, { once: true, capture: true });
-window.addEventListener("keydown", tryUnlockDesktopMusicOnGesture, { once: true, capture: true });
 
 function openMusicModal() {
   updatePlatformTabsUI();
