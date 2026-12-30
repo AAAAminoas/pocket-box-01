@@ -83,6 +83,7 @@ export class ConsoleScreen {
       lines: 0,
       level: 1,
       dropTimer: 0,
+      softDrop: false,
       settleTimer: 0,
       flashTimer: 0,
     };
@@ -512,6 +513,10 @@ export class ConsoleScreen {
     }
   }
 
+  setSoftDrop(active) {
+    this.tetris.softDrop = Boolean(active);
+  }
+
   triggerButton(label, dx = 0, dy = 0) {
     this.lastButton = label;
     this.buttonFlash = 1.0;
@@ -520,7 +525,10 @@ export class ConsoleScreen {
       if (dx < 0) this.movePiece(-1, 0);
       else if (dx > 0) this.movePiece(1, 0);
       else if (dy < 0) this.rotatePiece();
-      else if (dy > 0) this.movePiece(0, 1);
+      else if (dy > 0) {
+        this.tetris.softDrop = true;
+        this.movePiece(0, 1);
+      }
       return;
     }
 
@@ -537,6 +545,7 @@ export class ConsoleScreen {
 
   setJoystickDir(dirName, nx = 0, ny = 0) {
     this.joystickDir = dirName;
+    this.tetris.softDrop = dirName === "DOWN" || dirName === "SE" || dirName === "SW";
     if (this.state === "tetris_play") {
       if (dirName === "LEFT") this.movePiece(-1, 0);
       else if (dirName === "RIGHT") this.movePiece(1, 0);
@@ -595,11 +604,15 @@ export class ConsoleScreen {
         window.dispatchEvent(new Event("console-game-state-changed"));
       }
     } else if (this.state === "tetris_play") {
-      const interval = Math.max(0.16, 0.72 - (this.tetris.level - 1) * 0.08);
+      const normalInterval = Math.max(0.16, 0.72 - (this.tetris.level - 1) * 0.08);
+      const interval = this.tetris.softDrop ? 0.055 : normalInterval;
       this.tetris.dropTimer += dt;
       if (this.tetris.dropTimer >= interval) {
         this.tetris.dropTimer = 0;
-        this.movePiece(0, 1);
+        const moved = this.movePiece(0, 1);
+        if (moved && this.tetris.softDrop) {
+          this.tetris.score += 1;
+        }
       }
     } else if (this.state === "tetris_settling") {
       // Crisp pixel-by-pixel settling animation before releasing the next piece!

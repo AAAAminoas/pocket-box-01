@@ -973,6 +973,10 @@ export class RetroConsole {
     btnObj.pressed = false;
     sound.playRubberButtonRelease();
 
+    if (btnObj.dy > 0) {
+      this.screen.setSoftDrop(false);
+    }
+
     this.spring.velY += 0.75;
     this.spring.velSquash -= 0.65;
   }

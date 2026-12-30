@@ -1193,10 +1193,19 @@ bindMobileTouch(mtRight, () => {
   sound.playRubberButtonPress(1);
 });
 bindMobileTouch(mtDown, () => {
-  if (screen.isSnakeActive) screen.setSnakeDirection(0, 1);
-  else screen.movePiece(0, 1);
+  if (screen.isSnakeActive) {
+    screen.setSnakeDirection(0, 1);
+  } else {
+    screen.setSoftDrop(true);
+    screen.movePiece(0, 1);
+  }
   sound.playRubberButtonPress(-1);
 });
+const releaseMobileSoftDrop = () => screen.setSoftDrop(false);
+mtDown?.addEventListener("pointerup", releaseMobileSoftDrop);
+mtDown?.addEventListener("pointercancel", releaseMobileSoftDrop);
+mtDown?.addEventListener("pointerleave", releaseMobileSoftDrop);
+window.addEventListener("blur", releaseMobileSoftDrop);
 bindMobileTouch(mtRotate, () => {
   if (screen.isSnakeActive) {
     screen.setSnakeDirection(0, -1);
