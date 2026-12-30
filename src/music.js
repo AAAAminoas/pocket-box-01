@@ -9,6 +9,13 @@
 
 const STORAGE_KEY = "pocket01_music_account_v2";
 
+// Built-in public NetEase Cloud Music API nodes (zero manual localhost setup needed!)
+const PUBLIC_NETEASE_APIS = [
+  "https://netease-cloud-music-api-psi-three.vercel.app",
+  "https://netease-cloud-music-api-beta-lyart.vercel.app",
+  "https://netease-cloud-music-api-alpha-gilt.vercel.app",
+];
+
 // Curated starter tracks with distinct musical progressions (so built-in/fallback tracks genuinely play audible music!)
 const PRESET_TRACKS = {
   netease: [
@@ -627,30 +634,44 @@ export class MusicAccountPlayer {
     }
   }
 
-  // --- REAL NETEASE CLOUD MUSIC QR-CODE LOGIN & AUTO PLAYLIST DISCOVERY ---
-  async createNeteaseQrLogin(apiBase) {
-    const base = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
-    if (!base) {
-      return { ok: false, error: "请先填写你的 NeteaseCloudMusicApi 服务地址（如 http://localhost:3000 或 Vercel 部署地址）" };
-    }
-    this.customApiBase = base;
-    try {
-      const keyRes = await fetch(`${base}/login/qr/key?timestamp=${Date.now()}`);
-      const keyJson = await keyRes.json();
-      const key = keyJson?.data?.unikey;
-      if (!key) return { ok: false, error: "无法获取登录二维码 Key，请检查 API 地址" };
+  // --- REAL NETEASE CLOUD MUSIC QR-CODE LOGIN (ZERO MANUAL URL NEEDED!) ---
+  async createNeteaseQrLogin(apiBase = "") {
+    const manual = (apiBase || this.customApiBase || "").trim().replace(/\/+$/, "");
+    const candidates = manual
+      ? [manual, ...PUBLIC_NETEASE_APIS.filter((u) => u !== manual)]
+      : [...PUBLIC_NETEASE_APIS];
 
-      const qrRes = await fetch(
-        `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&timestamp=${Date.now()}`
-      );
-      const qrJson = await qrRes.json();
-      const qrimg = qrJson?.data?.qrimg;
-      if (!qrimg) return { ok: false, error: "二维码生成失败" };
+    for (const base of candidates) {
+      try {
+        const c1 = new AbortController();
+        const t1 = setTimeout(() => c1.abort(), 5500);
+        const keyRes = await fetch(`${base}/login/qr/key?timestamp=${Date.now()}`, { signal: c1.signal });
+        clearTimeout(t1);
+        if (!keyRes.ok) continue;
+        const keyJson = await keyRes.json();
+        const key = keyJson?.data?.unikey;
+        if (!key) continue;
 
-      return { ok: true, key, qrimg, apiBase: base };
-    } catch {
-      return { ok: false, error: "连接 API 服务失败，请确认地址可访问且已开启 CORS" };
+        const c2 = new AbortController();
+        const t2 = setTimeout(() => c2.abort(), 5500);
+        const qrRes = await fetch(
+          `${base}/login/qr/create?key=${encodeURIComponent(key)}&qrimg=true&timestamp=${Date.now()}`,
+          { signal: c2.signal }
+        );
+        clearTimeout(t2);
+        if (!qrRes.ok) continue;
+        const qrJson = await qrRes.json();
+        const qrimg = qrJson?.data?.qrimg;
+        if (!qrimg) continue;
+
+        this.customApiBase = base;
+        return { ok: true, key, qrimg, apiBase: base };
+      } catch {
+        // try next public node
+      }
     }
+
+    return { ok: false, error: "当前公共扫码节点繁忙，请点击刷新重试，或直接粘贴歌单 ID / 导入本地音频" };
   }
 
   async checkNeteaseQrStatus(apiBase, key) {

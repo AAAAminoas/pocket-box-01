@@ -337,8 +337,16 @@
       </div>
 
       <div class="music-modal-body">
+        <div class="music-qr-banner">
+          <div class="music-qr-banner-text">
+            <div class="music-qr-banner-title">▣ 网易云账号一键扫码登录</div>
+            <div class="music-qr-banner-sub">无需填写任何地址，扫码后自动读取你的个人歌单</div>
+          </div>
+          <button class="btn-primary music-qr-launch-btn" id="btn-music-qr">扫码登录</button>
+        </div>
+
         <label class="field-group">
-          <span class="field-label" id="music-input-label">01 / 网易云歌单链接、歌单 ID 或歌曲名</span>
+          <span class="field-label" id="music-input-label">或粘贴歌单链接 / 歌单 ID / 歌名直连</span>
           <input
             type="text"
             id="music-playlist-input"
@@ -347,28 +355,6 @@
             autocomplete="off"
           />
         </label>
-
-        <label class="field-group">
-          <span class="field-label">02 / 自建 API 服务地址（用于网易云扫码登录自动读歌单/VIP原曲）</span>
-          <div class="music-api-row">
-            <input
-              type="text"
-              id="music-api-input"
-              class="field-input field-input-sm"
-              placeholder="如 http://localhost:3000 或 Vercel API 地址"
-              autocomplete="off"
-            />
-            <button class="btn-secondary music-qr-trigger" id="btn-music-qr" title="Generate NetEase QR Code">
-              扫码登录
-            </button>
-          </div>
-        </label>
-
-        <!-- NetEase Cloud Music QR Login Box (appears when user clicks 扫码登录) -->
-        <div class="music-qr-box hidden" id="music-qr-box">
-          <img id="music-qr-img" alt="NetEase Login QR" />
-          <div class="music-qr-tip" id="music-qr-tip">请用网易云音乐 App 扫码登录，登录后自动读取个人歌单</div>
-        </div>
 
         <!-- Auto-discovered user playlists after QR login -->
         <div class="music-playlists-bar hidden" id="music-user-playlists"></div>
@@ -400,6 +386,36 @@
         <button class="btn-primary" id="btn-music-connect">⚡ 连接并同步歌单</button>
         <button class="btn-secondary" id="btn-music-demo">载入精选歌单</button>
         <button class="btn-secondary music-disconnect-btn hidden" id="btn-music-disconnect">断开</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pixel-Art Floating QR Code Scan Modal (pops up directly on click — ZERO URL config needed!) -->
+  <div class="qr-scan-backdrop hidden" id="qr-scan-backdrop">
+    <div class="qr-scan-modal" id="qr-scan-modal" role="dialog" aria-label="Pixel QR Code Login">
+      <div class="qr-scan-head">
+        <span class="qr-scan-badge">QR // PIXEL SCAN</span>
+        <span class="qr-scan-title">网易云音乐扫码登录</span>
+        <button class="cart-close-btn" id="btn-close-qr-modal" title="Close">✕</button>
+      </div>
+
+      <div class="qr-scan-body">
+        <div class="pixel-qr-frame">
+          <span class="qr-corner qr-tl"></span>
+          <span class="qr-corner qr-tr"></span>
+          <span class="qr-corner qr-bl"></span>
+          <span class="qr-corner qr-br"></span>
+          <canvas id="pixel-qr-canvas" class="pixel-qr-canvas" width="216" height="216"></canvas>
+          <div class="qr-scanline" aria-hidden="true"></div>
+        </div>
+
+        <div class="qr-scan-status" id="qr-scan-status">正在生成像素登录二维码...</div>
+        <div class="qr-scan-hint">打开手机「网易云音乐 App」扫一扫，自动读取你的个人歌单</div>
+      </div>
+
+      <div class="qr-scan-actions">
+        <button class="btn-secondary" id="btn-refresh-qr">↻ 刷新二维码</button>
+        <button class="btn-secondary" id="btn-cancel-qr">返回</button>
       </div>
     </div>
   </div>

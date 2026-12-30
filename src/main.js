@@ -388,7 +388,6 @@ const tabNetease = document.getElementById("tab-netease");
 const tabQQ = document.getElementById("tab-qq");
 const musicInputLabel = document.getElementById("music-input-label");
 const musicPlaylistInput = document.getElementById("music-playlist-input");
-const musicApiInput = document.getElementById("music-api-input");
 const musicCoverThumb = document.getElementById("music-cover-thumb");
 const musicNowTitle = document.getElementById("music-now-title");
 const musicNowSub = document.getElementById("music-now-sub");
@@ -399,14 +398,89 @@ const btnMusicConnect = document.getElementById("btn-music-connect");
 const btnMusicDemo = document.getElementById("btn-music-demo");
 const btnMusicDisconnect = document.getElementById("btn-music-disconnect");
 const btnMusicQr = document.getElementById("btn-music-qr");
-const musicQrBox = document.getElementById("music-qr-box");
-const musicQrImg = document.getElementById("music-qr-img");
-const musicQrTip = document.getElementById("music-qr-tip");
+const qrScanBackdrop = document.getElementById("qr-scan-backdrop");
+const pixelQrCanvas = document.getElementById("pixel-qr-canvas");
+const qrScanStatus = document.getElementById("qr-scan-status");
+const btnCloseQrModal = document.getElementById("btn-close-qr-modal");
+const btnCancelQr = document.getElementById("btn-cancel-qr");
+const btnRefreshQr = document.getElementById("btn-refresh-qr");
 const musicUserPlaylists = document.getElementById("music-user-playlists");
 const musicVolumeSlider = document.getElementById("music-volume-slider");
 const musicAudioMode = document.getElementById("music-audio-mode");
 const btnMusicLocal = document.getElementById("btn-music-local");
 const musicLocalFile = document.getElementById("music-local-file");
+
+// Render any QR data URL into a crisp 100%-scannable retro pixel-art canvas (ivory + charcoal + Klein/Red corners!)
+function drawPixelLoadingPattern(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  ctx.fillStyle = "#faf8f2";
+  ctx.fillRect(0, 0, W, W);
+  const cell = 12;
+  for (let y = 2; y < 16; y++) {
+    for (let x = 2; x < 16; x++) {
+      if ((x + y) % 3 === 0) {
+        ctx.fillStyle = (x * y) % 5 === 0 ? "#002fa7" : "#d8d0be";
+        ctx.fillRect(x * cell, y * cell, cell - 2, cell - 2);
+      }
+    }
+  }
+}
+
+function renderPixelStyledQr(canvas, qrDataUrl) {
+  return new Promise((resolve) => {
+    if (!canvas || !qrDataUrl) return resolve();
+    const img = new Image();
+    img.onload = () => {
+      const W = canvas.width;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+
+      // Sample onto an intermediate crisp grid (54x54 -> 4x4 px per block on 216x216)
+      const grid = 54;
+      const off = document.createElement("canvas");
+      off.width = grid;
+      off.height = grid;
+      const octx = off.getContext("2d", { willReadFrequently: true });
+      octx.imageSmoothingEnabled = false;
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, grid, grid);
+      octx.drawImage(img, 0, 0, grid, grid);
+
+      const pixels = octx.getImageData(0, 0, grid, grid).data;
+      const scale = W / grid;
+
+      // Retro ivory paper backdrop
+      ctx.fillStyle = "#faf8f2";
+      ctx.fillRect(0, 0, W, W);
+
+      for (let y = 0; y < grid; y++) {
+        for (let x = 0; x < grid; x++) {
+          const i = (y * grid + x) * 4;
+          const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+          if (lum < 145) {
+            // Subtle Klein Blue / Signal Red accent on the outer finder corners (still dark & 100% scannable!)
+            const inTopLeft = x < 16 && y < 16;
+            const inTopRight = x > grid - 17 && y < 16;
+            const inBotLeft = x < 16 && y > grid - 17;
+            if (inTopLeft || inBotLeft) {
+              ctx.fillStyle = "#00227a";
+            } else if (inTopRight) {
+              ctx.fillStyle = "#a81818";
+            } else {
+              ctx.fillStyle = "#141518";
+            }
+            ctx.fillRect(Math.floor(x * scale), Math.floor(y * scale), Math.ceil(scale), Math.ceil(scale));
+          }
+        }
+      }
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = qrDataUrl;
+  });
+}
 
 let qrPollTimer = null;
 function stopQrPoll() {
@@ -557,41 +631,46 @@ if (musicPlayer.isConnected) {
 
 function openMusicModal() {
   updatePlatformTabsUI();
-  if (musicApiInput) musicApiInput.value = musicPlayer.customApiBase || "";
   if (musicStatusMsg) musicStatusMsg.textContent = "";
   musicModalBackdrop?.classList.remove("hidden");
   syncVinylHud();
 }
 
-function closeMusicModal() {
+function closeQrModal() {
   stopQrPoll();
+  qrScanBackdrop?.classList.add("hidden");
+}
+
+function closeMusicModal() {
+  closeQrModal();
   musicModalBackdrop?.classList.add("hidden");
 }
 
-btnMusicQr?.addEventListener("click", async () => {
+async function launchPixelQrScan() {
   stopQrPoll();
-  const apiBase = (musicApiInput?.value || "").trim();
-  if (musicStatusMsg) musicStatusMsg.textContent = "正在请求网易云登录二维码...";
-  const res = await musicPlayer.createNeteaseQrLogin(apiBase);
+  qrScanBackdrop?.classList.remove("hidden");
+  drawPixelLoadingPattern(pixelQrCanvas);
+  if (qrScanStatus) qrScanStatus.textContent = "正在连接节点并生成像素二维码...";
+
+  const res = await musicPlayer.createNeteaseQrLogin("");
   if (!res.ok) {
-    if (musicStatusMsg) musicStatusMsg.textContent = res.error;
+    if (qrScanStatus) qrScanStatus.textContent = res.error;
     return;
   }
-  if (musicQrImg) musicQrImg.src = res.qrimg;
-  musicQrBox?.classList.remove("hidden");
-  if (musicQrTip) musicQrTip.textContent = "请用网易云音乐 App 扫码登录，登录后自动识别个人歌单";
-  if (musicStatusMsg) musicStatusMsg.textContent = "二维码已生成，等待扫码...";
+
+  await renderPixelStyledQr(pixelQrCanvas, res.qrimg);
+  if (qrScanStatus) qrScanStatus.textContent = "等待手机网易云音乐扫码...";
 
   qrPollTimer = setInterval(async () => {
     const st = await musicPlayer.checkNeteaseQrStatus(res.apiBase, res.key);
     if (st.code === 800) {
       stopQrPoll();
-      if (musicQrTip) musicQrTip.textContent = "二维码已过期，请重新点击「扫码登录」";
+      if (qrScanStatus) qrScanStatus.textContent = "二维码已过期，请点击下方「刷新二维码」";
     } else if (st.code === 802) {
-      if (musicQrTip) musicQrTip.textContent = "已扫码，请在手机上点击确认登录...";
+      if (qrScanStatus) qrScanStatus.textContent = "✓ 已扫码，请在手机上点击确认登录...";
     } else if (st.code === 803 && st.ok) {
       stopQrPoll();
-      musicQrBox?.classList.add("hidden");
+      closeQrModal();
       vinyl.setPlaying(true);
       if (musicStatusMsg) {
         musicStatusMsg.textContent = `欢迎 ${st.accountName || "网易云用户"} · 已自动识别 ${(st.playlists || []).length} 个歌单！`;
@@ -600,6 +679,14 @@ btnMusicQr?.addEventListener("click", async () => {
       syncVinylHud();
     }
   }, 2200);
+}
+
+btnMusicQr?.addEventListener("click", launchPixelQrScan);
+btnRefreshQr?.addEventListener("click", launchPixelQrScan);
+btnCloseQrModal?.addEventListener("click", closeQrModal);
+btnCancelQr?.addEventListener("click", closeQrModal);
+qrScanBackdrop?.addEventListener("click", (e) => {
+  if (e.target === qrScanBackdrop) closeQrModal();
 });
 
 musicVolumeSlider?.addEventListener("input", () => {
@@ -640,13 +727,11 @@ tabQQ?.addEventListener("click", () => {
 
 btnMusicConnect?.addEventListener("click", async () => {
   const input = musicPlaylistInput?.value || "";
-  const customApiBase = musicApiInput?.value || "";
   if (musicStatusMsg) musicStatusMsg.textContent = "正在连接并同步歌单封面与曲目...";
   btnMusicConnect.disabled = true;
   const res = await musicPlayer.connectAccount({
     platform: selectedMusicPlatform,
     input,
-    customApiBase,
     useDemo: false,
   });
   btnMusicConnect.disabled = false;
