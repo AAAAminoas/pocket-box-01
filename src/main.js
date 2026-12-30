@@ -73,6 +73,7 @@ const mobileDrawerBackdrop = document.getElementById("mobile-drawer-backdrop");
 const btnCloseMobileDrawer = document.getElementById("btn-close-mobile-drawer");
 const mobileDrawerList = document.getElementById("mobile-drawer-list");
 const mobileTetrisBar = document.getElementById("mobile-tetris-bar");
+const hudDock = document.querySelector(".hud-dock");
 const mtLeft = document.getElementById("mt-left");
 const mtDown = document.getElementById("mt-down");
 const mtRight = document.getElementById("mt-right");
@@ -1482,6 +1483,13 @@ function animate() {
   }
 
   controls.update();
+
+  // Auto-hide bottom bar smoothly downward when camera zooms in close, and slide back up when zooming out!
+  const camDist = camera.position.distanceTo(controls.target);
+  const closeThreshold = isMobileViewport() ? 8.1 : 7.1;
+  const shouldHideDock = camDist < closeThreshold;
+  hudDock?.classList.toggle("dock-auto-hidden", shouldHideDock);
+  mobileTetrisBar?.classList.toggle("dock-auto-hidden", shouldHideDock);
 
   // Keep live vinyl progress bar smoothly advancing every frame!
   musicPlayer.tickProgress(dt);

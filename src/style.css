@@ -1685,6 +1685,16 @@ body {
   gap: 16px;
   pointer-events: none;
   z-index: 20;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.hud-dock.dock-auto-hidden {
+  transform: translate(-50%, 155%);
+  opacity: 0;
+}
+
+.hud-dock.dock-auto-hidden .dock-panel {
+  pointer-events: none;
 }
 
 .dock-panel {
@@ -2122,6 +2132,13 @@ body {
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+
+  .mobile-tetris-bar.dock-auto-hidden {
+    transform: translateY(160%);
+    opacity: 0;
+    pointer-events: none;
   }
 
   .mobile-tetris-bar.hidden {
