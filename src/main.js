@@ -701,6 +701,19 @@ if (musicPlayer.isConnected) {
   musicPlayer.loadCurrentTrack(false);
 }
 
+// Auto-unlock audio cleanly on the first desktop user gesture when a connected track is waiting to play!
+let audioGestureUnlocked = false;
+function tryUnlockDesktopMusicOnGesture() {
+  if (audioGestureUnlocked || isMobileViewport()) return;
+  audioGestureUnlocked = true;
+  if (musicPlayer.isConnected && vinyl.isPlaying && (musicPlayer.audioMode === "waiting_gesture" || musicPlayer.audioMode === "idle")) {
+    musicPlayer.setPlaying(true);
+    syncVinylHud();
+  }
+}
+window.addEventListener("pointerdown", tryUnlockDesktopMusicOnGesture, { once: true, capture: true });
+window.addEventListener("keydown", tryUnlockDesktopMusicOnGesture, { once: true, capture: true });
+
 function openMusicModal() {
   updatePlatformTabsUI();
   if (musicStatusMsg) musicStatusMsg.textContent = "";
@@ -1166,8 +1179,14 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     joystickDragOrigin = { x: e.clientX, y: e.clientY };
     wrap.classList.add("dragging");
   } else if (meta.type === "vinylPlayPause") {
-    const nowPlaying = vinyl.togglePlayPause();
-    musicPlayer.setPlaying(nowPlaying);
+    // If audio hasn't started yet due to browser autoplay policy, first click starts sound cleanly!
+    if (vinyl.isPlaying && (musicPlayer.audioMode === "idle" || musicPlayer.audioMode === "waiting_gesture")) {
+      vinyl.triggerPlayButtonBounce();
+      musicPlayer.setPlaying(true);
+    } else {
+      const nowPlaying = vinyl.togglePlayPause();
+      musicPlayer.setPlaying(nowPlaying);
+    }
     syncVinylHud();
   } else if (meta.type === "vinyl") {
     // Prepare DJ grab-and-spin scrubbing; if released without dragging, behaves as click-to-pop!

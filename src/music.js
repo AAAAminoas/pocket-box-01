@@ -870,8 +870,8 @@ export class MusicAccountPlayer {
       // try next
     }
 
-    // 3. Try Meting direct redirect URL (works even for many non-VIP tracks without cookie!)
-    return `https://api.injahow.cn/meting/?server=netease&type=url&id=${encodeURIComponent(trackId)}`;
+    // 3. No valid real audio URL returned (e.g. VIP-locked or unauthenticated) -> return empty so synth groove plays cleanly!
+    return "";
   }
 
   async loadNeteasePlaylistById(apiBase, playlistId) {
@@ -1127,7 +1127,7 @@ export class MusicAccountPlayer {
 
     if (playUrl) {
       this.audio.src = playUrl;
-      this.audioMode = "stream";
+      this.audioMode = autoplayAudio && this.isPlaying ? "stream" : "waiting_gesture";
       if (autoplayAudio && this.isPlaying) {
         this.audio
           .play()
@@ -1137,7 +1137,7 @@ export class MusicAccountPlayer {
           })
           .catch((err) => {
             // If blocked ONLY by browser Autoplay Policy (NotAllowedError), keep audio.src ready
-            // so clicking the Red Play button plays the REAL song instead of sticking on synth!
+            // so the very next click starts the REAL song!
             if (err && err.name === "NotAllowedError") {
               this.audioMode = "waiting_gesture";
               this.emit({ reason: "audio_mode" });
@@ -1153,6 +1153,8 @@ export class MusicAccountPlayer {
       if (autoplayAudio && this.isPlaying) {
         this.audioMode = "synth";
         this.synth.start(track);
+      } else {
+        this.audioMode = "waiting_gesture";
       }
     }
 
