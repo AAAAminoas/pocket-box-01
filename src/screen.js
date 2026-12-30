@@ -241,6 +241,7 @@ export class ConsoleScreen {
       this.tetris.level = 1 + Math.floor(this.tetris.lines / 6);
       this.tetris.flashTimer = 0.22;
       sound.playCartridgeInsert();
+      window.dispatchEvent(new CustomEvent("tetris-line-cleared", { detail: { cleared } }));
     }
     return cleared;
   }
@@ -275,23 +276,34 @@ export class ConsoleScreen {
       }
     }
 
-    // Step 2: Isolated-block natural gravity (ONLY blocks with NO block above AND NO block below!)
-    // Snapshot candidates first so each isolated block steps cleanly by 1 row per tick
-    const isolatedDrops = [];
-    for (let r = T_ROWS - 2; r >= 0; r--) {
-      for (let c = 0; c < T_COLS; c++) {
-        if (b[r][c] !== null) {
-          const noAbove = r === 0 || b[r - 1][c] === null;
-          const noBelow = b[r + 1][c] === null;
-          if (noAbove && noBelow) {
-            isolatedDrops.push([r, c]);
+    // Step 2: Floating-block natural gravity (vertical runs of 1 OR 2 blocks with NO block above AND empty below!)
+    // Snapshot runs column-by-column so each qualifying 1-block or 2-block stack drops 1 pixel row per tick
+    const dropRuns = [];
+    for (let c = 0; c < T_COLS; c++) {
+      let r = T_ROWS - 2;
+      while (r >= 0) {
+        if (b[r][c] !== null && b[r + 1][c] === null) {
+          const botR = r;
+          let topR = r;
+          while (topR > 0 && b[topR - 1][c] !== null) {
+            topR--;
           }
+          const runLen = botR - topR + 1;
+          // Trigger pixel-by-pixel drop when floating stack height is 1 or 2 blocks (with empty above & below)
+          if (runLen <= 2) {
+            dropRuns.push({ c, topR, botR });
+          }
+          r = topR - 1;
+        } else {
+          r--;
         }
       }
     }
-    for (const [r, c] of isolatedDrops) {
-      b[r + 1][c] = b[r][c];
-      b[r][c] = null;
+    for (const { c, topR, botR } of dropRuns) {
+      for (let y = botR; y >= topR; y--) {
+        b[y + 1][c] = b[y][c];
+      }
+      b[topR][c] = null;
       moved = true;
     }
 

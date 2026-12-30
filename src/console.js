@@ -1052,6 +1052,18 @@ export class RetroConsole {
     this.setJoystickRawInput(0, 0);
   }
 
+  // Celebratory Q-bounce hop on the entire 3D handheld console when clearing Tetris line(s)!
+  triggerLineClearBounce(linesCleared = 1) {
+    const boost = Math.min(1.6, 1 + (linesCleared - 1) * 0.22);
+    this.spring.velY += 12.0 * boost;
+    this.spring.velSquash -= 7.2 * boost;
+    this.spring.velRotX -= 1.4 * boost;
+    this.spring.velRotZ += (Math.random() > 0.5 ? 1 : -1) * 1.0 * boost;
+    if (this.lanyard) {
+      this.lanyard.velZ += (Math.random() > 0.5 ? 1 : -1) * 1.5 * boost;
+    }
+  }
+
   getSlotWorldPosition(targetVec) {
     this.bodyGroup.updateMatrixWorld(true);
     return this.slotAnchor.getWorldPosition(targetVec);

@@ -844,6 +844,12 @@ window.addEventListener("console-game-state-changed", () => {
   syncHudState();
 });
 
+// Trigger lively celebratory Q-bounce hop on the 3D console whenever Tetris clears line(s)!
+window.addEventListener("tetris-line-cleared", (e) => {
+  const cleared = e.detail?.cleared || 1;
+  retroConsole.triggerLineClearBounce(cleared);
+});
+
 // Mobile-Only Game Touch Controls (adapts seamlessly between Tetris Rotate & Snake UP!)
 const bindMobileTouch = (el, fn) => {
   el?.addEventListener("pointerdown", (e) => {
