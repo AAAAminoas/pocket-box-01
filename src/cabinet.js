@@ -711,7 +711,8 @@ export class CartridgeCabinet {
   ejectInserted() {
     if (!this.insertedCart) return null;
     const cart = this.insertedCart;
-    this.pullOut(cart);
+    sound.playCartridgeEject();
+    this.returnToRack(cart, true);
     return cart;
   }
 
